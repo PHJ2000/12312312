@@ -1,0 +1,35 @@
+<div class="form-wrap">
+ <div class="split page-title">
+  <div><p class="eyebrow"><%= term.name %></p><h1><%= title %></h1></div>
+  <a href="/tasks" class="more">목록으로 돌아가기</a>
+ </div>
+ <form action="<%= task?'/tasks/'+task.id+'/edit':'/tasks' %>" method="post" class="panel stack">
+  <%- include('partials/token') %>
+  <% if(task){ %><input type="hidden" name="version" value="<%= task.version %>"><% } %>
+  <label>과제명<input name="title" required maxlength="255" value="<%= values.title||'' %>" placeholder="예) 3주 차 보고서 제출"></label>
+  <div class="fields">
+   <label>강의<select name="course_id">
+    <option value="">미분류</option>
+    <% for(const c of courses){ %><option value="<%= c.id %>" <%= Number(values.course_id)===c.id?'selected':'' %>><%= c.name %></option><% } %>
+   </select></label>
+   <label>우선순위<select name="priority">
+    <% for(const rank of [1,2,3]){ %><option value="<%= rank %>" <%= Number(values.priority)===rank?'selected':'' %>><%= plan.priorityNames[rank] %></option><% } %>
+   </select></label>
+  </div>
+  <div class="fields">
+   <label>마감일<input name="due_date" type="date" min="2000-01-01" max="2099-12-31" value="<%= values.due_date||'' %>"></label>
+   <label>마감 시각<input type="time" name="due_time" value="<%= String(values.due_time||'').slice(0,5) %>"></label>
+  </div>
+  <small>기준 시간대는 <%= user.timezone %>입니다. 마감일만 지정하면 그날이 끝날 때까지 표시합니다.</small>
+  <% if(!task){ %>
+   <label>반복<select name="weeks">
+    <% for(let n=1;n<=16;n++){ %><option value="<%= n %>" <%= Number(values.weeks)===n?'selected':'' %>><%= n===1?'반복 안 함':'매주 · 총 '+n+'회' %></option><% } %>
+   </select><small>첫 마감일을 포함해 매주 독립된 과제를 만듭니다. 저장 후 개별 수정할 수 있습니다.</small></label>
+  <% } %>
+  <label>메모<textarea name="description" rows="4" maxlength="5000" placeholder="준비물이나 제출 방법을 적어 두세요."><%= values.description||'' %></textarea></label>
+  <div class="actions right">
+   <a class="button" href="/tasks">취소</a>
+   <% if(readOnly){ %><a class="button primary" href="/tasks">최신 목록 확인</a><% } else{ %><button class="primary"><%= task?'변경 저장':'과제 저장' %></button><% } %>
+  </div>
+ </form>
+</div>

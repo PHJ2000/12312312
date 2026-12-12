@@ -1,0 +1,7 @@
+<label>시간대
+ <select name="timezone">
+  <% for(const zone of zones){ %>
+   <option value="<%= zone %>" <%= zone===selectedZone?'selected':'' %>><%= zone.replaceAll('_',' ') %></option>
+  <% } %>
+ </select>
+</label>

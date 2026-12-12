@@ -1,47 +1,16 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="/dashboard">학생 일정 관리자</a>
-    <button
-      class="navbar-toggler"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navbarNav"
-      aria-controls="navbarNav"
-      aria-expanded="false"
-      aria-label="Toggle navigation"
-    >
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav me-auto">
-        <% if (user) { %>
-        <li class="nav-item">
-          <a class="nav-link" href="/dashboard">Dashboard</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/courses">Courses</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/tasks">Tasks</a>
-        </li>
-        <% } %>
-      </ul>
-      <ul class="navbar-nav">
-        <% if (user) { %>
-        <li class="nav-item">
-          <span class="navbar-text me-3"><%= user.name %> 님</span>
-        </li>
-        <li class="nav-item">
-          <form method="POST" action="/auth/logout">
-            <button class="btn btn-outline-light btn-sm" type="submit">Logout</button>
-          </form>
-        </li>
-        <% } else { %>
-        <li class="nav-item">
-          <a class="nav-link" href="/auth/login">Login</a>
-        </li>
-        <% } %>
-      </ul>
-    </div>
-  </div>
-</nav>
+<header>
+ <div class="wrap bar">
+  <a href="/" class="brand"><img src="/logo.svg" alt="">캠퍼스 플래너</a>
+  <% if(user){ %>
+   <nav aria-label="메인 메뉴">
+   <% for(const [path,label] of [['dashboard','홈'],['courses','시간표'],['tasks','과제'],['settings','학기와 계정']]) { %>
+     <a href="/<%= path %>" <% if(current.startsWith('/'+path)){ %>aria-current="page"<% } %>><%= label %></a>
+   <% } %>
+   </nav>
+   <div class="profile">
+     <a href="/settings" aria-label="내 계정"><b class="avatar"><%= Array.from(user.name)[0] %></b><span class="profile-name"><%= user.name %></span></a>
+     <form method="post" action="/auth/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="bare">로그아웃</button></form>
+   </div>
+  <% } %>
+ </div>
+</header>

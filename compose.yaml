@@ -1,0 +1,51 @@
+name: campus-planner
+services:
+  db:
+    image: mysql:9.7.4-oracle
+    command: ["--skip-networking", "--mysqlx=0", "--character-set-server=utf8mb4"]
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?Run npm run setup}
+      MYSQL_USER: ${DB_USER:?Run npm run setup}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Run npm run setup}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run npm run setup}
+    volumes:
+      - data:/var/lib/mysql
+      - socket:/var/run/mysqld
+    healthcheck:
+      test: ["CMD-SHELL", "test \"$$(cat /proc/1/comm)\" = mysqld && MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1'"]
+      interval: 4s
+      timeout: 4s
+      retries: 25
+    restart: unless-stopped
+  web:
+    build: .
+    environment:
+      DB_SOCKET: /var/run/mysqld/mysqld.sock
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET:?Run npm run setup}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      HOST: 0.0.0.0
+      PORT: 3000
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      NODE_ENV: ${NODE_ENV:-development}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - socket:/var/run/mysqld:ro
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    restart: unless-stopped
+volumes:
+  data:
+  socket:

@@ -1,0 +1,12 @@
+<div class="meeting">
+ <label>요일<select name="meetings[<%= index %>][day_of_week]">
+   <option value="">미정</option>
+   <% for(const d of [1,2,3,4,5,6,0]){ %>
+    <option value="<%= d %>" <%= String(meeting.day_of_week)===String(d)?'selected':'' %>><%= plan.weekdays[d] %>요일</option>
+   <% } %>
+ </select></label>
+ <label>시작<input type="time" name="meetings[<%= index %>][start_time]" value="<%= String(meeting.start_time||'').slice(0,5) %>"></label>
+ <label>종료<input type="time" name="meetings[<%= index %>][end_time]" value="<%= String(meeting.end_time||'').slice(0,5) %>"></label>
+ <label>강의실<input name="meetings[<%= index %>][room]" maxlength="100" value="<%= meeting.room||'' %>" placeholder="예) 인문관 303"></label>
+ <button class="bare danger" type="button" data-remove>줄 삭제</button>
+</div>

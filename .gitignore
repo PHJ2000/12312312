@@ -19,3 +19,11 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Local settings and personal exports
+.env.*
+!.env.example
+*.ics
+*.pem
+*.sql.gz
+term-*.json

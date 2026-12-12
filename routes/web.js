@@ -1,174 +1,244 @@
-const express = require('express');
-const { ensureAuthenticated } = require('../middlewares/auth');
-const Task = require('../models/Task');
-const Course = require('../models/Course');
-
+const express = require("express");
+const { ensureAuthenticated } = require("../middlewares/auth");
+const User = require("../models/User"),
+  Task = require("../models/Task"),
+  Course = require("../models/Course");
+const { InputError, number, plan, localDate, text } = require("../services/plan");
+const { dashboard, timetable } = require("../services/schedule");
+const { calendar } = require("../services/calendar");
 const router = express.Router();
 
-// 날짜를 YYYY-MM-DD 문자열로 변환하는 헬퍼
-function formatDate(date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
+router.get("/", (req, res) => res.redirect(req.isAuthenticated() ? "/dashboard" : "/auth/login"));
+router.use(ensureAuthenticated);
+router.use(async (req, res, next) => {
+  const terms = await User.listTerms(req.user);
+  const term = terms.find((item) => item.id === req.user.active_term_id);
+  if (!term) throw new InputError("학기 정보를 다시 불러와 주세요.", 409);
+  Object.assign(res.locals, { term, terms });
+  next();
+});
+function handled(error) {
+  if (error instanceof InputError) return error;
+  if (error.code === "ER_DUP_ENTRY") return new InputError("이미 사용한 이름입니다.", 409);
+  throw error;
 }
-
-// 루트: 로그인 여부에 따라 대시보드/로그인으로 보냄
-router.get('/', (req, res) => {
-  if (req.isAuthenticated && req.isAuthenticated()) {
-    return res.redirect('/dashboard');
-  }
-  return res.redirect('/auth/login');
-});
-
-// 대시보드 페이지: 오늘/이번 주 할 일 조회
-router.get('/dashboard', ensureAuthenticated, async (req, res) => {
-  const today = new Date();
-  const todayStr = formatDate(today);
-  const weekEnd = new Date();
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  const weekEndStr = formatDate(weekEnd);
-
-  try {
-    const todayTasks = await Task.getTasksByUserIdAndDate(req.user.id, todayStr);
-    const weekTasks = await Task.getTasksByUserIdWithinWeek(
-      req.user.id,
-      todayStr,
-      weekEndStr
-    );
-    res.render('dashboard', { todayTasks, weekTasks });
-  } catch (err) {
-    console.error(err);
-    req.flash('error', '대시보드를 불러오지 못했습니다.');
-    res.render('dashboard', { todayTasks: [], weekTasks: [] });
-  }
-});
-
-// 강의 목록 페이지
-router.get('/courses', ensureAuthenticated, async (req, res) => {
-  try {
-    const courses = await Course.getCoursesByUserId(req.user.id);
-    res.render('courses', { courses });
-  } catch (err) {
-    console.error(err);
-    req.flash('error', '강의 목록을 불러오지 못했습니다.');
-    res.render('courses', { courses: [] });
-  }
-});
-
-// 강의 추가 처리
-router.post('/courses', ensureAuthenticated, async (req, res) => {
-  const { name, professor, day_of_week, start_time, end_time } = req.body;
-  if (!name) {
-    req.flash('error', '강의명을 입력하세요.');
-    return res.redirect('/courses');
-  }
-  try {
-    const parsedDay =
-      day_of_week === undefined || day_of_week === '' ? null : Number(day_of_week);
-    if (parsedDay !== null && (Number.isNaN(parsedDay) || parsedDay < 0 || parsedDay > 6)) {
-      req.flash('error', '요일은 0~6 사이의 숫자여야 합니다.');
-      return res.redirect('/courses');
+function mutation(action, success, fallback) {
+  return async (req, res) => {
+    try {
+      const message = await action(req);
+      req.flash("success", message);
+      res.redirect(303, typeof success === "function" ? success(req) : success);
+    } catch (e) {
+      const error = handled(e);
+      req.flash("error", error.message);
+      res.redirect(303, fallback || "/dashboard");
     }
-    const normalizedStart = start_time || null;
-    const normalizedEnd = end_time || null;
-    if (normalizedStart && normalizedEnd && normalizedStart > normalizedEnd) {
-      req.flash('error', '시작 시간이 종료 시간보다 늦을 수 없습니다.');
-      return res.redirect('/courses');
-    }
-    await Course.createCourse(req.user.id, {
-      name,
-      professor,
-      day_of_week: parsedDay,
-      start_time: normalizedStart,
-      end_time: normalizedEnd
-    });
-    req.flash('success', '강의가 추가되었습니다.');
-    res.redirect('/courses');
-  } catch (err) {
-    console.error(err);
-    req.flash('error', '강의를 추가하지 못했습니다.');
-    res.redirect('/courses');
-  }
+  };
+}
+async function all(user) {
+  const [courses, tasks] = await Promise.all([Course.list(user), Task.list(user)]);
+  return { courses, tasks };
+}
+router.get("/dashboard", async (req, res) => {
+  const { courses, tasks } = await all(req.user);
+  res.render("dashboard", {
+    title: "한눈에 보기",
+    ...dashboard(res.locals.now, req.query.date, res.locals.term, courses, tasks),
+  });
 });
-
-// 전체 작업 목록 페이지
-router.get('/tasks', ensureAuthenticated, async (req, res) => {
-  try {
-    const [tasks, courses] = await Promise.all([
-      Task.getTasksByUserId(req.user.id),
-      Course.getCoursesByUserId(req.user.id)
-    ]);
-    res.render('tasks', { tasks, courses });
-  } catch (err) {
-    console.error(err);
-    req.flash('error', '작업 목록을 불러오지 못했습니다.');
-    res.render('tasks', { tasks: [], courses: [] });
-  }
+router.get("/courses", async (req, res) => {
+  const courses = await Course.list(req.user);
+  res.render("courses", { title: "시간표", courses, table: timetable(courses) });
 });
-
-// 작업 추가 처리
-router.post('/tasks', ensureAuthenticated, async (req, res) => {
-  const { title, description, due_date, priority, course_id } = req.body;
-  if (!title) {
-    req.flash('error', '제목을 입력하세요.');
-    return res.redirect('/tasks');
-  }
+async function courseForm(req, res, submitted, error) {
+  const courses = await Course.list(req.user);
+  const course = req.params.id ? courses.find((c) => c.id === number(req.params.id, "강의")) : null;
+  if (req.params.id && !course) throw new InputError("강의를 찾지 못했습니다.", 404);
+  const title = course ? "강의 수정" : "강의 추가";
+  const values = submitted || course || { color: "mint" };
+  if (error) res.locals.messages.error = [error.message];
+  res.status(error?.status || 200).render("course", {
+    title,
+    course,
+    values,
+    readOnly: error && error.status === 409 && /먼저 변경|학기가 바뀌/.test(error.message),
+  });
+}
+router.get("/courses/new", (req, res) => courseForm(req, res));
+router.get("/courses/:id/edit", (req, res) => courseForm(req, res));
+async function saveCourse(req, res) {
   try {
-    const parsedPriority = Number(priority);
-    const normalizedPriority =
-      priority === undefined || priority === ''
-        ? 2
-        : !Number.isInteger(parsedPriority) || parsedPriority < 1 || parsedPriority > 3
-        ? 2
-        : parsedPriority;
-    let normalizedCourseId = null;
-    if (course_id) {
-      const parsedCourseId = Number(course_id);
-      const courseIdInvalid = Number.isNaN(parsedCourseId);
-      if (!courseIdInvalid) {
-        // 다른 사용자의 강의가 연결되지 않도록 소유권 확인
-        const isOwned = await Course.isCourseOwnedByUser(parsedCourseId, req.user.id);
-        if (isOwned) {
-          normalizedCourseId = parsedCourseId;
-        }
-      }
-      if (normalizedCourseId === null) {
-        req.flash('error', '유효하지 않은 강의로 연결하지 않았습니다.');
-      }
-    }
-    await Task.createTask(req.user.id, {
-      title,
-      description,
-      due_date: due_date || null,
-      priority: normalizedPriority,
-      course_id: normalizedCourseId
-    });
-    req.flash('success', '작업이 추가되었습니다.');
-    res.redirect('/tasks');
+    await Course.save(req.user, req.body, req.params.id);
+    req.flash("success", req.params.id ? "강의를 수정했습니다." : "강의를 추가했습니다.");
+    res.redirect(303, "/courses");
   } catch (err) {
-    console.error(err);
-    req.flash('error', '작업을 추가하지 못했습니다.');
-    res.redirect('/tasks');
+    return courseForm(req, res, req.body, handled(err));
   }
-});
+}
+router.post("/courses", saveCourse);
+router.post("/courses/:id/edit", saveCourse);
+router.post(
+  "/courses/:id/delete",
+  mutation(
+    async (req) => {
+      await Course.remove(req.user, req.params.id, req.body);
+      return "강의를 삭제했습니다. 연결된 과제는 미분류로 남겼습니다.";
+    },
+    "/courses",
+    "/courses",
+  ),
+);
 
-// 작업 완료 처리
-router.post('/tasks/:id/complete', ensureAuthenticated, async (req, res) => {
-  const { id } = req.params;
+const views = {
+  pending: "할 일",
+  today: "오늘",
+  week: "7일 이내",
+  overdue: "기한 지남",
+  done: "완료",
+  trash: "휴지통",
+  all: "전체",
+};
+function back(req) {
+  const value = req.body.back;
+  if (value === "/dashboard") return value;
+  if (typeof value === "string" && /^\/(tasks|dashboard)(\?[^#\r\n]*)?$/.test(value)) return value;
+  return "/tasks";
+}
+router.get("/tasks", async (req, res) => {
+  const { tasks, courses } = await all(req.user);
+  const view = Object.hasOwn(views, req.query.view) ? req.query.view : "pending";
+  const q = text(req.query.q, "검색어", 100);
+  const course = req.query.course ? number(req.query.course, "강의") : null;
+  const priority = req.query.priority ? number(req.query.priority, "우선순위", 1, 3) : null;
+  const filtered = tasks.filter(
+    (t) =>
+      (!course || t.course_id === course) &&
+      (!priority || t.priority === priority) &&
+      [t.title, t.course_name, t.description].some((v) => v?.toLowerCase().includes(q.toLowerCase())),
+  );
+  const tabs = Object.entries(views).map(([key, label]) => ({
+    key,
+    label,
+    count: plan(filtered, key, res.locals.now).length,
+    href: "/tasks?" + new URLSearchParams({ view: key, q, course: course || "", priority: priority || "" }),
+  }));
+  const list = plan(filtered, view, res.locals.now);
+  const backPath =
+    "/tasks?" + new URLSearchParams({ view, q, course: course || "", priority: priority || "" });
+  res.render("tasks", { title: "과제", courses, tasks: list, view, q, course, priority, tabs, backPath });
+});
+async function taskForm(req, res, submitted, error) {
+  const { courses, tasks } = await all(req.user);
+  const task = req.params.id
+    ? tasks.find((t) => t.id === number(req.params.id, "과제") && !t.removed_at)
+    : null;
+  if (req.params.id && !task) throw new InputError("과제를 찾지 못했습니다.", 404);
+  const title = task ? "과제 수정" : "과제 추가";
+  const values = submitted ||
+    task || { due_date: localDate(req.query.date) || "", priority: 2, course_id: req.query.course || "" };
+  if (error) res.locals.messages.error = [error.message];
+  res
+    .status(error?.status || 200)
+    .render("task", { title, task, values, courses, readOnly: error?.status === 409 });
+}
+router.get("/tasks/new", (req, res) => taskForm(req, res));
+router.get("/tasks/:id/edit", (req, res) => taskForm(req, res));
+async function saveTask(req, res) {
   try {
-    const affectedRows = await Task.updateTaskStatus(id, req.user.id, 'done');
-    if (affectedRows === 0) {
-      req.flash('error', '작업을 찾을 수 없습니다.');
+    if (req.params.id) {
+      await Task.update(req.user, req.params.id, req.body);
+      req.flash("success", "과제를 수정했습니다.");
     } else {
-      req.flash('success', '작업을 완료했습니다.');
+      const ids = await Task.create(req.user, req.body);
+      req.flash("success", ids.length + "개의 과제를 추가했습니다.");
     }
-    res.redirect('/tasks');
+    res.redirect(303, "/tasks");
   } catch (err) {
-    console.error(err);
-    req.flash('error', '상태를 변경하지 못했습니다.');
-    res.redirect('/tasks');
+    return taskForm(req, res, req.body, handled(err));
   }
+}
+router.post("/tasks", saveTask);
+router.post("/tasks/:id/edit", saveTask);
+for (const [path, status, message] of [
+  ["complete", "done", "완료했습니다."],
+  ["reopen", "pending", "다시 할 일로 옮겼습니다."],
+]) {
+  router.post(
+    "/tasks/:id/" + path,
+    mutation(
+      async (req) => {
+        await Task.update(req.user, req.params.id, {
+          status,
+          version: req.body.version,
+          term_id: req.body.term_id,
+        });
+        return message;
+      },
+      back,
+      "/tasks",
+    ),
+  );
+}
+for (const [path, action, message] of [
+  ["delete", "trash", "휴지통으로 옮겼습니다."],
+  ["restore", "restore", "과제를 복원했습니다."],
+  ["purge", "purge", "과제를 영구 삭제했습니다."],
+]) {
+  router.post(
+    "/tasks/:id/" + path,
+    mutation(
+      async (req) => {
+        await Task.move(req.user, req.params.id, req.body, action);
+        return message;
+      },
+      back,
+      "/tasks",
+    ),
+  );
+}
+router.get("/settings", (req, res) => res.render("settings", { title: "학기와 계정" }));
+router.post(
+  "/terms",
+  mutation(
+    async (req) => {
+      await User.addTerm(req.user, req.body);
+      return "새 학기로 전환했습니다.";
+    },
+    "/dashboard",
+    "/settings",
+  ),
+);
+router.post(
+  "/terms/select",
+  mutation(
+    async (req) => {
+      await User.selectTerm(req.user, req.body);
+      return "학기를 전환했습니다.";
+    },
+    "/dashboard",
+    "/settings",
+  ),
+);
+router.post(
+  "/settings/profile",
+  mutation(
+    async (req) => {
+      await User.saveProfile(req.user, req.body);
+      return "프로필을 저장했습니다.";
+    },
+    "/settings",
+    "/settings",
+  ),
+);
+router.get("/calendar.ics", async (req, res) => {
+  const { courses, tasks } = await all(req.user);
+  res
+    .attachment("campus-" + res.locals.term.id + ".ics")
+    .type("text/calendar")
+    .send(calendar(res.locals.term, courses, tasks, res.locals.now));
 });
-
+router.get("/export.json", async (req, res) => {
+  const payload = await require("../services/transfer").snapshot(req.user, res.locals.term);
+  res.attachment("term-" + res.locals.term.id + ".json").json(payload);
+});
 module.exports = router;

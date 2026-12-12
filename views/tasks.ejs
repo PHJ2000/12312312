@@ -1,73 +1,28 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h3>작업 관리</h3>
+<div class="split page-title">
+ <div><p class="eyebrow"><%= term.name %></p><h1>내 과제</h1></div>
+ <a href="/tasks/new" class="button primary">＋ 과제 추가</a>
 </div>
-
-<div class="row g-4">
-  <div class="col-md-7">
-    <div class="card shadow-sm">
-      <div class="card-header">작업 목록</div>
-      <ul class="list-group list-group-flush">
-        <% if (tasks && tasks.length) { %>
-          <% tasks.forEach(task => { %>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-              <strong><%= task.title %></strong>
-              <% if (task.course_name) { %>
-                <span class="badge bg-secondary ms-2"><%= task.course_name %></span>
-              <% } %>
-              <div class="small text-muted">
-                마감일: <%= task.due_date || '-' %> | 우선순위: <%= task.priority %> | 상태:
-                <%= task.status %>
-              </div>
-            </div>
-            <% if (task.status === 'pending') { %>
-            <form method="POST" action="/tasks/<%= task.id %>/complete">
-              <button class="btn btn-sm btn-success">완료</button>
-            </form>
-            <% } else { %>
-              <span class="badge bg-success">완료됨</span>
-            <% } %>
-          </li>
-          <% }) %>
-        <% } else { %>
-          <li class="list-group-item text-center text-muted">등록된 작업이 없습니다.</li>
-        <% } %>
-      </ul>
-    </div>
-  </div>
-  <div class="col-md-5">
-    <div class="card shadow-sm">
-      <div class="card-header">작업 추가</div>
-      <div class="card-body">
-        <form method="POST" action="/tasks">
-          <div class="mb-3">
-            <label class="form-label">제목</label>
-            <input type="text" name="title" class="form-control" required />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">설명</label>
-            <textarea name="description" class="form-control" rows="3"></textarea>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">마감일</label>
-            <input type="date" name="due_date" class="form-control" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">우선순위 (1=높음, 2=보통, 3=낮음)</label>
-            <input type="number" min="1" max="3" name="priority" class="form-control" value="2" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">강의 연결 (선택)</label>
-            <select name="course_id" class="form-select">
-              <option value="">선택 안 함</option>
-              <% courses.forEach(course => { %>
-                <option value="<%= course.id %>"><%= course.name %></option>
-              <% }) %>
-            </select>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">추가</button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
+<section class="panel">
+ <form action="/tasks" method="get" class="search">
+  <input type="hidden" name="view" value="<%= view %>">
+  <input type="search" name="q" maxlength="100" value="<%= q %>" placeholder="제목, 강의, 메모 검색" aria-label="과제 검색">
+  <select name="course" aria-label="강의 필터"><option value="">모든 강의</option>
+   <% for(const c of courses){ %><option value="<%= c.id %>" <%= c.id===course?'selected':'' %>><%= c.name %></option><% } %>
+  </select>
+  <select name="priority" aria-label="우선순위 필터"><option value="">모든 우선순위</option>
+   <% for(const rank of [1,2,3]){ %><option value="<%= rank %>" <%= priority===rank?'selected':'' %>><%= plan.priorityNames[rank] %></option><% } %>
+  </select>
+  <button class="primary">검색</button>
+ </form>
+ <div class="tabs" role="navigation" aria-label="과제 분류">
+ <% for(const tab of tabs){ %>
+   <a href="<%= tab.href %>" <% if(tab.key===view){ %>aria-current="page"<% } %>><%= tab.label %> <span><%= tab.count %></span></a>
+ <% } %>
+ </div>
+ <% if(view==='trash'){ %><p class="muted">직접 영구 삭제하기 전까지 복원할 수 있습니다.</p><% } %>
+ <% for(const item of tasks){ %><%- include('partials/task',{item,compact:false,backPath}) %><% } %>
+ <% if(!tasks.length){ %><div class="empty">
+   <h2><%= q||course||priority?'검색 결과가 없습니다.':'여기에 표시할 과제가 없습니다.' %></h2>
+   <a href="<%= q||course||priority||view!=='pending'?'/tasks':'/tasks/new' %>" class="button"><%= q||course||priority||view!=='pending'?'할 일 전체 보기':'첫 과제 추가' %></a>
+ </div><% } %>
+</section>

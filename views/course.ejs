@@ -1,0 +1,36 @@
+<div class="form-wrap">
+ <div class="page-title split">
+  <div><p class="eyebrow"><%= term.name %></p><h1><%= title %></h1></div>
+  <a href="/courses" class="more">시간표로 돌아가기</a>
+ </div>
+ <form action="<%= course?'/courses/'+course.id+'/edit':'/courses' %>" method="post" class="panel stack">
+  <%- include('partials/token') %>
+  <% if(course){ %><input type="hidden" name="version" value="<%= course.version %>"><% } %>
+  <div class="fields">
+   <label>강의명<input name="name" maxlength="120" value="<%= values.name||'' %>" required placeholder="예) 자료구조"></label>
+   <label>교수명<input name="professor" maxlength="100" value="<%= values.professor||'' %>"></label>
+  </div>
+  <fieldset><legend>강의 색</legend>
+   <div class="colors"><% for(const [key,text] of Object.entries(plan.colors)){ %>
+    <label class="subject <%= key %>"><input type="radio" name="color" value="<%= key %>" <%= (values.color||'mint')===key?'checked':'' %>><%= text %></label>
+   <% } %></div>
+  </fieldset>
+  <div><h2>수업 시간</h2><p class="muted">수업마다 요일, 시각과 강의실을 지정합니다. 정해진 시간이 없으면 한 줄을 모두 비워 두세요.</p></div>
+  <div id="meetings">
+  <% const list=Array.isArray(values.meetings)&&values.meetings.length?values.meetings:[{}]; list.forEach((meeting,index)=>{ %>
+    <%- include('partials/meeting',{index,meeting:meeting||{}}) %>
+  <% }) %>
+  </div>
+  <template id="meeting-template"><%- include('partials/meeting',{index:0,meeting:{}}) %></template>
+  <button type="button" id="add-meeting">＋ 다른 수업 시간 추가</button>
+  <div class="actions right"><a href="/courses" class="button">취소</a>
+   <% if(readOnly){ %><a class="button primary" href="/courses">최신 시간표 확인</a><% } else{ %><button class="primary"><%= course?'변경 저장':'강의 저장' %></button><% } %>
+  </div>
+ </form>
+ <% if(course&&!readOnly){ %>
+ <form class="split panel" action="/courses/<%= course.id %>/delete" method="post" data-confirm="강의를 삭제할까요? 연결된 과제는 미분류로 남습니다.">
+   <%- include('partials/token') %><input type="hidden" name="version" value="<%= course.version %>">
+   <small>강의를 삭제해도 연결된 과제는 남습니다.</small><button class="danger">강의 삭제</button>
+ </form>
+ <% } %>
+</div>

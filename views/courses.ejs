@@ -1,73 +1,51 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h3>나의 강의</h3>
+<div class="split page-title">
+ <div><p class="eyebrow"><%= term.name %></p><h1>주간 시간표</h1></div>
+ <div class="actions"><a class="button" href="/calendar.ics" download>캘린더 저장</a><a href="/courses/new" class="button primary">＋ 강의 추가</a></div>
 </div>
-
-<div class="row g-4">
-  <div class="col-md-7">
-    <div class="card shadow-sm">
-      <div class="card-header">강의 목록</div>
-      <div class="table-responsive">
-        <table class="table mb-0">
-          <thead>
-            <tr>
-              <th>이름</th>
-              <th>교수님</th>
-              <th>요일</th>
-              <th>시간</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% if (courses && courses.length) { %>
-              <% courses.forEach(course => { %>
-              <tr>
-                <td><%= course.name %></td>
-                <td><%= course.professor || '-' %></td>
-                <td><%= course.day_of_week !== null ? ['일','월','화','수','목','금','토'][course.day_of_week] : '-' %></td>
-                <td>
-                  <% if (course.start_time && course.end_time) { %>
-                    <%= course.start_time %> - <%= course.end_time %>
-                  <% } else { %>
-                    -
-                  <% } %>
-                </td>
-              </tr>
-              <% }) %>
-            <% } else { %>
-              <tr><td colspan="4" class="text-center text-muted">등록된 강의가 없습니다.</td></tr>
-            <% } %>
-          </tbody>
-        </table>
-      </div>
-    </div>
+<section class="panel timetable">
+ <div class="split">
+  <h2>매주 반복 수업</h2><small>주 <%= table.periods.length %>회 · <%= user.timezone %></small>
+ </div>
+ <% if(!table.periods.length){ %>
+  <div class="empty"><p>시간이 정해진 강의가 없습니다.</p><a class="button" href="/courses/new">강의 추가</a></div>
+ <% }else{ %>
+  <div class="grid-wrap" role="region" aria-label="주간 수업 시간표">
+   <div class="grid-head" style="grid-template-columns:54px repeat(<%= table.days.length %>,minmax(0,1fr))">
+    <span>시간</span><% for(const day of table.days){ %><b><%= plan.weekdays[day] %>요일</b><% } %>
+   </div>
+   <div class="time-grid" style="grid-template-columns:54px repeat(<%= table.days.length %>,minmax(0,1fr));grid-template-rows:<%= table.track %>">
+    <% for(const label of table.labels){ %>
+     <div class="hour" style="grid-row:<%= label.line %>;grid-column:1 / -1"><%= String(label.hour).padStart(2,'0') %>:00</div>
+    <% } %>
+    <% for(const m of table.periods){ %>
+     <a class="period <%= m.color %>" href="/courses/<%= m.id %>/edit" style="grid-column:<%= m.col %>;grid-row:<%= m.from %>/<%= m.to %>" title="<%= m.name %> <%= m.room %>" aria-label="<%= plan.weekdays[m.day_of_week] %>요일 <%= m.name %> <%= m.start_time.slice(0,5) %> – <%= m.end_time.slice(0,5) %> <%= m.room %>">
+      <b><%= m.name %></b>
+      <small><%= m.start_time.slice(0,5) %>–<%= m.end_time.slice(0,5) %></small>
+      <small><%= m.room %></small>
+     </a>
+    <% } %>
+   </div>
   </div>
-  <div class="col-md-5">
-    <div class="card shadow-sm">
-      <div class="card-header">강의 추가</div>
-      <div class="card-body">
-        <form method="POST" action="/courses">
-          <div class="mb-3">
-            <label class="form-label">강의명</label>
-            <input type="text" name="name" class="form-control" required />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">교수님</label>
-            <input type="text" name="professor" class="form-control" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">요일 (0=일 ... 6=토)</label>
-            <input type="number" min="0" max="6" name="day_of_week" class="form-control" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">시작 시간</label>
-            <input type="time" name="start_time" class="form-control" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">종료 시간</label>
-            <input type="time" name="end_time" class="form-control" />
-          </div>
-          <button type="submit" class="btn btn-primary w-100">추가</button>
-        </form>
-      </div>
-    </div>
+  <div class="mobile-days">
+   <% for(const day of table.days){ const lessons=table.periods.filter(p=>p.day_of_week===day);if(!lessons.length)continue %>
+    <h3><%= plan.weekdays[day] %>요일</h3>
+    <% for(const slot of lessons){ %><%- include('partials/class',{slot}) %><% } %>
+   <% } %>
   </div>
-</div>
+ <% } %>
+</section>
+<section class="panel">
+ <div class="split"><h2>내 강의 <span class="total"><%= courses.length %></span></h2><small>시간 미정 강의 포함</small></div>
+ <% for(const c of courses){ %>
+  <article class="course-row">
+   <div><b class="subject <%= c.color %>"><%= c.name %></b><small><%= c.professor||'교수 미정' %></small></div>
+   <div><% for(const m of c.meetings){ %>
+    <p><%= plan.weekdays[m.day_of_week] %> <%= m.start_time.slice(0,5) %> – <%= m.end_time.slice(0,5) %> <%= m.room %></p>
+   <% } if(!c.meetings.length){ %><small>시간 미정</small><% } %></div>
+   <div class="actions">
+    <a class="button small" href="/tasks/new?course=<%= c.id %>">과제 추가</a>
+    <a class="button small" href="/courses/<%= c.id %>/edit" aria-label="<%= c.name %> 수정">수정</a>
+   </div>
+  </article>
+ <% } if(!courses.length){ %><p class="none">강의를 등록하면 여기에 표시됩니다.</p><% } %>
+</section>

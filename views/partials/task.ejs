@@ -1,0 +1,40 @@
+<% const late=plan.overdue(item,now),done=item.status==='done' %>
+<article class="task <%= done?'done':'' %>">
+ <% if(!item.removed_at){ %>
+ <form method="post" action="/tasks/<%= item.id %>/<%= done?'reopen':'complete' %>">
+  <%- include('token') %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="back" value="<%= backPath %>">
+  <button class="check" title="<%= done?'완료 취소':'완료' %>" aria-label="<%= item.title %> <%= done?'완료 취소':'완료' %>"><span><%= done?'✓':'' %></span></button>
+ </form>
+ <% } %>
+ <div class="task-content">
+   <% if(item.removed_at){ %><b><%= item.title %></b><% }else{ %><a href="/tasks/<%= item.id %>/edit" class="task-title"><%= item.title %></a><% } %>
+   <div class="meta">
+     <% if(item.course_name){ %><span class="subject <%= item.color %>"><%= item.course_name %></span><% } %>
+     <span class="<%= late?'late':'' %>">
+      <% if(late){ %>기한 지남 · <% } %><%= !item.due_date?'기한 없음':item.due_date===now.toISODate()?'오늘':item.due_date===now.plus({days:1}).toISODate()?'내일':item.due_date.replaceAll('-','.') %><%= item.due_time?' '+item.due_time.slice(0,5):'' %>
+     </span>
+     <% if(item.priority===1||!compact){ %><span class="<%= item.priority===1?'urgent':'' %>"><%= item.priority===1?'↑ ':'' %><%= plan.priorityNames[item.priority] %></span><% } %>
+   </div>
+   <% if(!compact&&item.description){ %><p class="description"><%= item.description %></p><% } %>
+ </div>
+ <% if(!compact){ %>
+ <div class="task-actions">
+  <% if(item.removed_at){ %>
+   <form action="/tasks/<%= item.id %>/restore" method="post">
+    <%- include('token') %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="back" value="<%= backPath %>">
+    <button class="secondary small">복원</button>
+   </form>
+   <form action="/tasks/<%= item.id %>/purge" method="post" data-confirm="이 과제를 영구 삭제할까요? 복구할 수 없습니다.">
+    <%- include('token') %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="back" value="<%= backPath %>">
+    <button class="bare danger">영구 삭제</button>
+   </form>
+  <% }else{ %>
+   <a class="button small" href="/tasks/<%= item.id %>/edit">수정</a>
+   <form action="/tasks/<%= item.id %>/delete" method="post">
+    <%- include('token') %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="back" value="<%= backPath %>">
+    <button class="bare danger" aria-label="<%= item.title %> 휴지통으로">삭제</button>
+   </form>
+  <% } %>
+ </div>
+ <% } %>
+</article>

@@ -1,3 +1,3 @@
-<footer class="text-center text-muted py-3">
-  <small>Student Schedule & Assignment Manager</small>
-</footer>
+<% if(user&&term){ %>
+<footer class="wrap split"><span><%= term.name %> · <%= user.timezone %></span><a href="/settings">학기 전환 및 내보내기</a></footer>
+<% } %>

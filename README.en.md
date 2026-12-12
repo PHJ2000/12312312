@@ -1,149 +1,32 @@
-# 12312312 (Student Schedule & Task Manager)
+# Campus Planner
 
-A small timetable/course/task management web app built with Node.js + Express (CommonJS).  
-It provides a web UI and a JSON API under `/api/tasks`.
+Campus Planner is a Korean-language web app for organizing classes and assignments by term. [한국어 안내](README.md)
 
-## Requirements
+## Start locally
 
-- Node.js 18+ (recommended)
-- MySQL 8+
+Install Node.js 22 or later and Docker Compose. From the repository root, run the following commands.
 
-## Install
-
-```bash
-npm install
+```sh
+npm run setup
+docker compose up -d --build --wait
 ```
 
-## Environment Variables (.env)
+Open [the planner](http://localhost:3000) and use 회원가입 to create an account. The setup script creates random local secrets in a private `.env` file and preserves existing files. Keep it together with the database backup. Run `docker compose down` to stop the stack. Deleting the data volume erases your classes and accounts.
 
-Create a `.env` file in the project root.
+## Work with a term
 
-Required:
+Under 학기와 계정, choose your timezone and create a term or keep the initial undated term. Add one or more weekly meetings per course in 시간표. The planner rejects overlaps and accepts adjacent classes. Create tasks in 과제, optionally as up to 16 independent weekly assignments. Use the dashboard to check off tasks. Deleted tasks can be restored from the trash. Removing a course keeps its assignments.
 
-```env
-SESSION_SECRET=your-strong-secret
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your-db-password
-DB_NAME=your-db-name
-```
+Download an ICS file for term meetings and dated pending assignments. The initial term includes 16 weeks of meetings starting today. Calendar exports are snapshots. A JSON download contains the current term, notes and trash. Load it into a new term with a different name using the same account timezone. Imports support up to 4 MB, 100 courses and 2,000 tasks.
 
-Optional:
+## Existing MySQL database
 
-```env
-PORT=3000
-```
+Back up the database before upgrading. Use a dedicated schema and configure `.env` with `DB_USER`, `DB_PASSWORD`, `DB_NAME`, a random `SESSION_SECRET` of at least 32 characters and the full `APP_ORIGIN`. Use a local `DB_SOCKET` or set `DB_HOST`, `DB_PORT` and `DB_SSL_CA` for remote TLS. Run `npm ci`, `npm run migrate` and `npm start`. The migrator adds the v2 tables and moves existing courses and tasks into a default term. Run it on a copy first.
 
-If `SESSION_SECRET` is not set, the server will throw an error and exit on startup.
+External access requires HTTPS and `NODE_ENV=production`. Use `TRUST_PROXY=1` only behind a trusted single proxy that overwrites forwarding headers. Accounts support password changes. Registration is open and email verification and recovery emails are not configured.
 
-## Database Setup
+## API and tests
 
-Run `schema.sql` to create tables.
+Keep the session cookie and get a CSRF token from `GET /api/session`. Send `_csrf` in forms and `X-CSRF-Token` for JSON writes. Refresh the token after sign-in. Use `/api/tasks` and `/api/timetable` for the selected term. Pass the current `term_id` and record `version` when editing. Reload after a 409 response.
 
-```bash
-mysql -u <user> -p <db_name> < schema.sql
-```
-
-## Run
-
-```bash
-npm start
-```
-
-Default port is `3000`. If it’s already in use, run with another port:
-
-```bash
-PORT=3001 npm start
-```
-
-## Features
-
-- Login/Signup (session-based)
-- Course add/list
-- Task add/list/complete/delete
-- Dashboard for today/this week tasks
-- JSON API for tasks
-
-## Input Validation Rules
-
-The following minimal validations are applied in both web and API.
-
-### Creating a Course
-
-- `day_of_week` must be between 0 and 6 (Sun–Sat).  
-  Out-of-range values are rejected (web shows a flash error).
-- If both `start_time` and `end_time` are present,  
-  `start_time` must be less than or equal to `end_time`; otherwise rejected.
-
-### Creating a Task
-
-- `priority` must be 1–3.  
-  - Web: out-of-range becomes default `2`.
-  - API: out-of-range is rejected with `400 { error: 'Invalid priority' }`.
-- If `course_id` is provided, ownership is verified.  
-  - Web: invalid ownership saves with `course_id=null` and shows a flash error.
-  - API: invalid ownership is rejected with `400 { error: 'Invalid course_id' }`.
-
-### Updating Task Status (API)
-
-- In `PATCH /api/tasks/:id`, `status` must be `'pending'` or `'done'`.  
-  Invalid values are rejected with `400 { error: 'Invalid status' }`.
-
-## API Summary
-
-All API endpoints require an authenticated session (otherwise 401).
-
-- `GET /api/tasks` : list all tasks
-- `GET /api/tasks/today` : tasks due today
-- `GET /api/tasks/week` : tasks due within 7 days
-- `POST /api/tasks` : create a task  
-  example body:
-  ```json
-  { "title":"...", "description":"...", "due_date":"2025-12-31", "priority":2, "course_id":1 }
-  ```
-- `PATCH /api/tasks/:id` : update task status  
-  example body:
-  ```json
-  { "status":"done" }
-  ```
-- `DELETE /api/tasks/:id` : delete a task
-
-### Error Responses
-
-- Invalid `priority` on create → `400 { error: 'Invalid priority' }`
-- Other user / non-existent `course_id` on create → `400 { error: 'Invalid course_id' }`
-- Invalid `status` on patch → `400 { error: 'Invalid status' }`
-- PATCH/DELETE with non-existent `id` → `404 { error: 'Not found' }`
-
-## Manual Test Checklist
-
-Web:
-
-1. After login, on `/courses`
-   - Enter `day_of_week=7` → expect flash error
-   - Enter `start_time=15:00`, `end_time=13:00` → expect flash error
-2. On `/tasks`
-   - Enter `priority=4` → saved priority should be `2`
-   - Force-submit another user’s `course_id` → not linked, flash error shown
-3. Complete a non-existent task (`/tasks/:id/complete`) → expect flash error
-
-API (example with curl):
-
-```bash
-# priority validation
-curl -X POST -H "Content-Type: application/json" \
-  -b cookie.txt \
-  -d '{"title":"t","priority":4}' \
-  http://localhost:3000/api/tasks
-
-# status validation
-curl -X PATCH -H "Content-Type: application/json" \
-  -b cookie.txt \
-  -d '{"status":"foo"}' \
-  http://localhost:3000/api/tasks/1
-```
-
-## License
-
-For coursework/learning purposes.
-
+Run `npm test` for unit tests. For integration tests configure a separate migrated database with a name ending in `_qa` or `_test` and run `PLANNER_TEST_DB=1 npm run test:db`.

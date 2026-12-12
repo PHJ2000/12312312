@@ -1,0 +1,69 @@
+<div class="page-title"><p class="eyebrow"><%= user.email %></p><h1>학기와 계정</h1></div>
+<div class="columns">
+ <div class="stack">
+  <section class="panel stack">
+   <h2>현재 학기</h2>
+   <form class="stack" method="post" action="/terms/select">
+    <%- include('partials/token') %>
+    <label>학기 선택<select name="selected">
+     <% for(const t of terms){ %><option value="<%= t.id %>" <%= term.id===t.id?'selected':'' %>><%= t.name %></option><% } %>
+    </select></label>
+    <small><%= term.starts_on?term.starts_on+' ~ '+term.ends_on:'기본 학기는 기간 제한이 없습니다.' %></small>
+    <button>이 학기로 전환</button>
+   </form>
+  </section>
+  <section class="panel stack">
+   <h2>새 학기 만들기</h2>
+   <form class="stack" method="post" action="/terms">
+    <%- include('partials/token') %>
+    <label>학기명<input name="name" required maxlength="60" placeholder="예) 2027년 1학기"></label>
+    <div class="fields">
+     <label>개강일<input name="starts_on" type="date" required min="2000-01-01" max="2099-12-31"></label>
+     <label>종강일<input name="ends_on" type="date" required min="2000-01-01" max="2099-12-31"></label>
+    </div>
+    <small>만들면 새 학기로 이동합니다. 기존 학기의 수업과 과제는 보존됩니다.</small>
+    <button class="primary">학기 추가</button>
+   </form>
+  </section>
+  <section class="panel stack">
+   <h2>현재 학기 내보내기</h2>
+   <p class="muted">캘린더에는 <%= term.starts_on?'학기 기간의':'오늘부터 16주간의' %> 수업과, 마감일이 있는 미완료 과제가 들어갑니다. 저장해 둔 파일은 자동 갱신되지 않습니다.</p>
+   <a class="button" href="/calendar.ics" download>캘린더 저장 · ICS</a>
+   <p class="muted">JSON에는 현재 학기의 강의, 과제 메모와 휴지통 항목까지 포함됩니다. 개인 장치에 보관하세요.</p>
+   <a class="button" href="/export.json" download>학기 자료 저장 · JSON</a>
+   <details class="import"><summary>파일에서 새 학기로 복원</summary>
+    <form id="restore" class="stack">
+     <%- include('partials/token') %>
+     <label>학기 자료<input required type="file" name="file" accept=".json,application/json"></label>
+     <label>새 학기 이름<input name="name" required maxlength="60" placeholder="예) 복원한 학기"></label>
+     <small>기존 학기는 유지합니다. 현재 시간대와 같은 자료를 사용하세요. 최대 4MB, 강의 100개, 과제 2,000개까지 복원할 수 있습니다.</small>
+     <p role="status" id="restore-info"></p>
+     <button class="primary">새 학기로 복원</button>
+    </form>
+   </details>
+  </section>
+ </div>
+ <div class="stack">
+  <section class="panel stack">
+   <h2>내 정보</h2>
+   <form class="stack" method="post" action="/settings/profile">
+    <%- include('partials/token') %>
+    <label>이름<input name="name" required maxlength="100" autocomplete="name" value="<%= user.name %>"></label>
+    <%- include('partials/zone',{selectedZone:user.timezone}) %>
+    <small>시간대를 바꾸면 기존 수업과 과제의 시각을 새 지역의 현지 시각으로 해석합니다.</small>
+    <button>변경 저장</button>
+   </form>
+  </section>
+  <section class="panel stack">
+   <h2>비밀번호 변경</h2>
+   <form method="post" action="/auth/password" class="stack">
+    <%- include('partials/token') %>
+    <label>현재 비밀번호<input name="current" required type="password" autocomplete="current-password"></label>
+    <label>새 비밀번호<input name="password" required type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
+    <label>새 비밀번호 확인<input name="passwordConfirm" required type="password" autocomplete="new-password"></label>
+    <small>12자 이상, UTF-8 기준 72바이트까지 사용할 수 있습니다. 저장하면 모든 기기에서 다시 로그인해야 합니다.</small>
+    <button>비밀번호 변경 후 로그아웃</button>
+   </form>
+  </section>
+ </div>
+</div>

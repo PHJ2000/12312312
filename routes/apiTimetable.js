@@ -1,18 +1,18 @@
-const express = require('express');
-const { ensureAuthenticatedApi } = require('../middlewares/auth');
-const Course = require('../models/Course');
-
+const express = require("express");
+const { ensureAuthenticatedApi } = require("../middlewares/auth");
+const Course = require("../models/Course");
 const router = express.Router();
-
-// 사용자 강의 시간표를 반환하는 API
-router.get('/', ensureAuthenticatedApi, async (req, res) => {
-  try {
-    const courses = await Course.getCoursesByUserId(req.user.id);
-    res.json(courses);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: '서버 오류' });
-  }
+router.use(ensureAuthenticatedApi);
+router.get("/", async (req, res) => res.json(await Course.list(req.user)));
+router.post("/", async (req, res) =>
+  res.status(201).json({ id: await Course.save(req.user, req.body || {}) }),
+);
+router.put("/:id", async (req, res) => {
+  const id = await Course.save(req.user, req.body || {}, req.params.id);
+  res.json({ id });
 });
-
+router.delete("/:id", async (req, res) => {
+  await Course.remove(req.user, req.params.id, req.body || {});
+  res.json({ success: true });
+});
 module.exports = router;

@@ -1,81 +1,82 @@
-# Student Schedule & Task Manager
+# 캠퍼스 플래너 · Student Schedule & Task Manager
 
-Node.js, Express, MySQL 기반으로 만든 시간표·과목·할 일 관리 웹앱입니다.  
-웹 UI와 함께 `/api/tasks` JSON API를 제공하며, 세션 기반 로그인 후 과목과 할 일을 관리할 수 있습니다.
+학기별 강의 시간표와 과제를 함께 관리합니다. 오늘의 수업, 선택한 날짜의 마감 과제, 기한이 지난 과제와 앞으로 7일 이내 마감할 과제를 홈에서 확인하세요. [English guide](README.en.md)
 
-## 주요 기능
+## 로컬에서 시작
 
-- 회원가입 / 로그인 / 로그아웃
-- Passport Local 기반 인증
-- 세션 로그인 유지
-- 과목(Course) 등록 및 조회
-- 할 일(Task) 생성 / 조회 / 상태 변경 / 삭제
-- 오늘 마감 할 일, 이번 주 할 일 조회
-- `/api/tasks` 기반 JSON API 제공
-- 입력값 및 소유권 검증
-
-## 기술 스택
-
-- Node.js
-- Express
-- MySQL
-- Passport Local
-- express-session
-- bcryptjs
-- EJS
-
-## 환경 변수
-
-프로젝트 루트에 `.env` 파일을 생성하고 아래 값을 설정합니다.
-
-```env
-SESSION_SECRET=your-strong-secret
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your-db-password
-DB_NAME=your-db-name
-PORT=3000
-```
-
-`SESSION_SECRET`가 없으면 서버는 시작하지 않습니다.
-
-## DB 초기화
-
-`schema.sql`을 실행해 테이블을 생성합니다.
+Node.js 22 이상과 Docker Compose가 필요합니다. 저장소 루트에서 실행하세요. Compose가 웹과 MySQL을 함께 준비합니다.
 
 ```bash
-mysql -u <user> -p <db_name> < schema.sql
+npm run setup
+docker compose up --build -d --wait
 ```
 
-## 실행
+[캠퍼스 플래너](http://localhost:3000)에서 회원가입하고 로그인합니다. `npm run setup`은 임의의 세션 키와 DB 암호를 담은 `.env`를 만들고 기존 파일은 보존합니다. 이미 파일이 있으면 `.env.example`과 대조하여 누락된 설정을 채우세요. 포트를 바꾸려면 `PORT`와 `APP_ORIGIN`을 함께 변경합니다.
+
+- [상태 확인](http://localhost:3000/health)은 DB에 v2 이전 기록이 존재하는지 검사합니다.
+- `docker compose down`은 서버를 정지합니다. `campus-planner_data` 볼륨에는 데이터가 남습니다. 볼륨과 `.env`를 함께 보존하세요.
+- Compose는 호스트의 127.0.0.1에만 웹 포트를 엽니다. 웹과 DB는 전용 Unix 소켓을 사용하며 MySQL 포트는 외부로 열지 않습니다.
+
+## 학기 시작부터 마무리까지
+
+1. **학기와 계정**에서 시간대를 확인합니다. 기본은 서울입니다. 변경하면 저장한 현지 시각을 새 시간대로 해석합니다. 기한이 없는 기본 학기로 시작하거나 개강일과 종강일을 지정한 새 학기를 만드세요. 각 학기의 시간표와 과제는 독립적으로 보존됩니다.
+2. **강의 추가**에서 과목명, 교수, 색, 강의실을 지정합니다. 한 과목에 주 10회까지 서로 다른 시간과 강의실을 둘 수 있습니다. 각 수업의 종료 시각에 다음 수업을 시작할 수 있습니다. 겹치는 구간은 저장 전에 알려 드립니다. 시간 미정 강의는 목록에만 표시됩니다.
+3. **과제 추가**에서 마감 날짜와 시각, 우선순위, 메모를 입력하세요. 날짜만 정하면 그날까지 유효합니다. 반복을 선택하면 첫 마감일 포함 최대 16개의 주별 과제를 만들고 개별 수정할 수 있습니다.
+4. **홈**에서 날짜를 고르면 해당 수업과 미완료 과제가 표시됩니다. 7일 보기는 오늘부터 6일 뒤까지입니다. 과제 제목을 눌러 수정하고 체크 표시로 완료하거나 되돌리세요. 강의를 삭제해도 과제는 미분류로 남습니다. 삭제한 과제는 휴지통에서 복원하거나 영구 삭제할 수 있습니다.
+5. **시간표**는 PC에서는 시간 그리드, 작은 화면에서는 요일 목록으로 표시됩니다. 인쇄하거나 ICS로 내보낼 수 있습니다.
+
+### 내보내기와 복원
+
+- `/calendar.ics`는 개강일부터 종강일까지의 수업과 마감일이 있는 미완료 과제를 저장합니다. 기본 학기는 오늘부터 16주간의 수업을 포함합니다. 과제는 마감 시각부터 15분짜리 일정 또는 종일 일정으로 표시됩니다. 마감일이 학기 밖이어도 해당 학기 과제라면 포함됩니다. 메모와 이메일은 담지 않습니다. 일광 절약 시간으로 존재하지 않는 수업 시각은 건너뜁니다. 저장한 파일은 직접 다시 받아야 갱신됩니다.
+- **학기와 계정 → 학기 자료 저장**에서 JSON을 받습니다. 과제 메모와 휴지통 항목도 담기므로 개인 장치에 보관하세요. 앱의 계정이나 비밀번호는 포함하지 않습니다.
+- **파일에서 새 학기로 복원**에서 같은 시간대로 저장한 JSON을 선택하고 새 이름을 지정합니다. 강의와 과제 연결을 검사하고 유효한 자료만 한 번에 반영합니다. 기존 학기는 그대로 남습니다. 최대 4MB, 강의 100개, 과제 2,000개입니다. 복원 시 생성·수정 시각과 내부 번호는 새로 배정됩니다.
+- 운영자는 이와 별개로 전체 DB를 정기 백업하고 격리된 DB에서 복원을 확인하세요. 백업 대상에 비밀번호 해시가 포함됩니다. 세션 테이블의 내용은 복원하지 않도록 관리하세요.
+
+## 기존 MySQL 연결과 이전
+
+Node.js 22 이상과 전용 MySQL DB가 필요합니다. 테스트 환경에서는 Node 22와 24, MySQL 9.7.4를 사용합니다.
+
+1. 기존 1.x 데이터가 있다면 쓰기를 중지하고 기존 DB와 환경 설정을 백업합니다. `users`, `courses`, `tasks`가 있는 전용 DB의 복제본에서 먼저 검증하세요.
+2. `.env.example`을 참고해 `.env`에 `DB_USER`, `DB_PASSWORD`, `DB_NAME`, 32자 이상의 무작위 `SESSION_SECRET`, `APP_ORIGIN`을 입력합니다. 로컬 MySQL은 `DB_SOCKET`, 외부 MySQL은 `DB_HOST`, `DB_PORT`와 신뢰하는 CA 파일 경로 `DB_SSL_CA`를 지정합니다. 로컬 TCP에서 서버의 공개키가 필요하면 `DB_SERVER_KEY`에 신뢰하는 PEM 파일 경로를 넣습니다.
+3. 아래 명령으로 설치하고 이전합니다.
 
 ```bash
-npm install
+npm ci
+npm run migrate
 npm start
 ```
 
-기본 포트는 `3000`입니다.
+`npm run migrate`는 빈 DB도 초기화합니다. 1.x 계정은 기존 비밀번호를 유지하고 이전 강의와 과제는 기본 학기에 연결합니다. 유효한 요일과 시간이 모두 있던 강의만 주간 수업으로 변환합니다. 기존에 겹쳤거나 시간이 미완성인 강의는 목록에서 확인하고 직접 수정하세요. DDL이 일부 적용된 상태에서도 누락된 열을 확인해 이어갈 수 있습니다. 스키마 변경을 되돌려야 하면 이전 버전과 사전 백업 사본을 함께 복원하세요.
 
-## 주요 API
+시작 시 자동 이전이 기본입니다. 운영에서는 이전 권한을 가진 계정으로 먼저 실행한 다음 `AUTO_MIGRATE=false`로 설정할 수 있습니다. `schema.sql`만 적용하면 데이터 이전과 완료 기록이 누락됩니다.
 
-- `GET /api/tasks`
-  - 전체 할 일 목록 조회
-- `GET /api/tasks/today`
-  - 오늘 마감 할 일 조회
-- `GET /api/tasks/week`
-  - 7일 내 마감 할 일 조회
-- `POST /api/tasks`
-  - 새 할 일 생성
-- `PATCH /api/tasks/:id`
-  - 할 일 상태 변경
-- `DELETE /api/tasks/:id`
-  - 할 일 삭제
+### 운영 설정
 
-모든 API는 로그인된 세션이 필요합니다.
+- 공개 서비스는 `NODE_ENV=production`, 외부 HTTPS 주소의 `APP_ORIGIN`을 사용합니다. 신뢰하는 프록시 한 대 뒤에서만 `TRUST_PROXY=1`을 켜고 외부 요청이 앱 포트에 직접 닿지 않게 하세요. 프록시는 Host를 유지하고 전달 헤더를 직접 설정해야 합니다.
+- 운영자와 학습자가 모두 가입할 수 있는 열린 가입 방식입니다. 이메일 소유 확인, 분실 비밀번호용 메일과 알림 전송은 제공하지 않습니다. 학교 공식 사용 전에는 가입 대상, 보관 기간, 계정 삭제 및 복구 절차를 별도로 정하세요.
+- 비밀번호 변경은 기존 세션을 만료시킵니다. 세션은 MySQL에 저장되며 기본 유휴 만료는 12시간입니다. 로그인 등 인증 요청 제한은 프로세스 단위입니다.
 
-## 입력 검증
+## API
 
-- `priority`는 1~3 범위만 허용
-- 잘못된 `course_id`는 거부
-- `status`는 `pending` 또는 `done`만 허용
-- 다른 사용자의 과목을 연결하지 못하도록 소유권을 확인합니다.
+웹 화면과 API는 같은 세션을 씁니다. 세션 쿠키를 유지하며 `GET /api/session`으로 `csrf`와 현재 `term_id`를 얻으세요. 로그인 폼에는 `_csrf`, JSON 변경 요청에는 `X-CSRF-Token` 헤더가 필요합니다. 로그인하면 토큰을 다시 받습니다. JSON 요청은 `Content-Type: application/json`을 지정합니다.
+
+| 요청 | 기능 |
+| --- | --- |
+| `GET /api/tasks` | 현재 학기 과제 목록. 뒤에 `/today`, `/week`, `/overdue`, `/trash`를 붙여 분류별로 조회합니다. |
+| `POST /api/tasks` | `title` 필수. `course_id`, `description`, `due_date`, `due_time`, `priority` 1~3, `weeks` 1~16 지원 |
+| `PATCH /api/tasks/:id` | 과제 수정 또는 상태 변경. `status`는 `pending` 또는 `done`입니다. |
+| `DELETE /api/tasks/:id`, `POST /api/tasks/:id/restore` | 휴지통 이동 및 복원 |
+| `GET /api/timetable`, `POST /api/timetable` | 과목 조회와 등록. `meetings`는 요일 0~6, 시작과 끝, 강의실을 담은 배열입니다. 일요일이 0입니다. |
+| `PUT /api/timetable/:id`, `DELETE /api/timetable/:id` | 강의 정보와 수업 전체를 교체하거나 강의를 삭제합니다. |
+| `POST /api/terms/import` | 새 학기 이름 `name`, 현재 `term_id`, 학기 JSON `data`를 보냅니다. |
+
+변경 요청에는 현재 `term_id`와 수정 대상의 최신 `version`을 함께 보내세요. 충돌 시 409를 받으면 다시 조회합니다. 이전 클라이언트 호환을 위해 상태만 바꾸는 PATCH와 휴지통 이동은 버전 없이도 허용합니다.
+
+## 검증
+
+```bash
+npm test
+npm audit
+```
+
+통합 테스트는 운영과 분리한 전용 DB를 사용합니다. 이름 끝이 `_test` 또는 `_qa`인 DB를 준비하고 해당 DB에 연결한 뒤 `npm run migrate`와 `PLANNER_TEST_DB=1 npm run test:db`를 실행합니다. 임시 계정의 경합, 다른 학생 데이터 격리, 학기 전환, 복원, 쿠키·CSRF와 비밀번호 변경을 검사합니다.

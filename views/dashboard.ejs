@@ -1,57 +1,48 @@
-<div class="mb-4">
-  <h2>안녕하세요, <%= user ? user.name : '' %> 님</h2>
-  <p class="text-muted">오늘과 이번 주 마감 과제를 확인하세요.</p>
+<% const today=now.toISODate(),date=focus.date,backPath='/dashboard?date='+date %>
+<div class="split page-title">
+ <div><p class="eyebrow"><%= term.name %></p><h1><%= selected.toFormat('yyyy년 M월') %></h1></div>
+ <div class="actions"><a class="button" href="/courses/new">강의 추가</a><a class="button primary" href="/tasks/new?date=<%= date %>">＋ 과제 추가</a></div>
 </div>
-
-<div class="row g-4">
-  <div class="col-md-6">
-    <div class="card shadow-sm">
-      <div class="card-header bg-primary text-white">오늘 할 일</div>
-      <ul class="list-group list-group-flush">
-        <% if (todayTasks && todayTasks.length) { %>
-          <% todayTasks.forEach(task => { %>
-          <li class="list-group-item">
-            <div class="d-flex justify-content-between align-items-center">
-              <div>
-                <strong><%= task.title %></strong>
-                <% if (task.course_name) { %>
-                  <span class="badge bg-secondary ms-2"><%= task.course_name %></span>
-                <% } %>
-                <div class="small text-muted">우선순위: <%= task.priority %></div>
-              </div>
-              <span class="badge bg-warning text-dark"><%= task.status %></span>
-            </div>
-          </li>
-          <% }) %>
-        <% } else { %>
-          <li class="list-group-item text-center text-muted">오늘 마감 과제가 없습니다.</li>
-        <% } %>
-      </ul>
-    </div>
+<section class="panel calendar">
+ <div class="split">
+  <h2><%= first.toFormat('M월 d일') %> – <%= first.plus({days:6}).toFormat('M월 d일') %></h2>
+  <div class="actions">
+   <a href="/dashboard" class="button small">오늘</a>
+   <a class="button arrow" aria-label="이전 주" href="/dashboard?date=<%= selected.minus({weeks:1}).toISODate() %>">‹</a>
+   <a class="button arrow" aria-label="다음 주" href="/dashboard?date=<%= selected.plus({weeks:1}).toISODate() %>">›</a>
   </div>
-  <div class="col-md-6">
-    <div class="card shadow-sm">
-      <div class="card-header bg-success text-white">이번 주 마감 과제</div>
-      <ul class="list-group list-group-flush">
-        <% if (weekTasks && weekTasks.length) { %>
-          <% weekTasks.forEach(task => { %>
-          <li class="list-group-item">
-            <div class="d-flex justify-content-between align-items-center">
-              <div>
-                <strong><%= task.title %></strong>
-                <% if (task.course_name) { %>
-                  <span class="badge bg-secondary ms-2"><%= task.course_name %></span>
-                <% } %>
-                <div class="small text-muted">마감일: <%= task.due_date || '-' %></div>
-              </div>
-              <span class="badge bg-warning text-dark">미완료</span>
-            </div>
-          </li>
-          <% }) %>
-        <% } else { %>
-          <li class="list-group-item text-center text-muted">이번 주 마감 과제가 없습니다.</li>
-        <% } %>
-      </ul>
-    </div>
+ </div>
+ <div class="week">
+ <% for(const d of days){ %>
+  <a href="/dashboard?date=<%= d.date %>" class="day <%= d.date===today?'today':'' %>" <%- d.date===date?'aria-current="date"':'' %> aria-label="<%= d.date %> 수업 <%= d.classes.length %>개 과제 <%= d.tasks.length %>개">
+   <span><%= plan.weekdays[d.weekday] %></span><strong><%= d.day %></strong>
+   <span class="dots"><% if(d.classes.length){ %><i class="lesson-dot"></i><% } if(d.tasks.length){ %><i class="task-dot"></i><% } %></span>
+  </a>
+ <% } %>
+ </div>
+ <div class="legend"><span><i class="lesson-dot"></i>수업</span><span><i class="task-dot"></i>미완료 과제</span></div>
+</section>
+<div class="columns">
+ <section class="panel">
+  <div class="split"><h2><%= date===today?'오늘':selected.toFormat('M월 d일') %> 수업 <span class="total"><%= focus.classes.length %></span></h2><a class="more" href="/courses">시간표 보기 ›</a></div>
+  <div class="lessons">
+   <% for(const slot of focus.classes){ %><%- include('partials/class',{slot}) %><% } %>
+   <% if(!focus.classes.length){ %><div class="empty"><p><%= plan.available(term,date)?'이날은 등록된 수업이 없습니다.':'학기 기간 밖의 날짜입니다.' %></p><a href="/courses" class="more">이번 학기 시간표 확인</a></div><% } %>
   </div>
+  <div class="divider split"><h2>이날 마감 <span class="total"><%= focus.tasks.length %></span></h2><a class="more" href="/tasks/new?date=<%= date %>">추가 ＋</a></div>
+  <% for(const item of focus.tasks){ %><%- include('partials/task',{item,compact:true,backPath}) %><% } %>
+  <% if(!focus.tasks.length){ %><p class="none">이날 마감인 미완료 과제가 없습니다.</p><% } %>
+ </section>
+ <section class="panel">
+  <div class="split"><h2>과제 현황</h2><a class="more" href="/tasks">전체 보기 ›</a></div>
+  <div class="progress">
+   <div class="split"><b>이번 학기 완료율</b><strong><%= total?Math.round(done*100/total):0 %>%</strong></div>
+   <progress value="<%= done %>" max="<%= Math.max(total,1) %>" aria-label="이번 학기 완료율"></progress>
+   <small>전체 <%= total %>개 중 <%= done %>개 완료</small>
+  </div>
+  <% if(missed.length){ %><a class="warning split" href="/tasks?view=overdue"><b>기한이 지난 과제 <%= missed.length %>개</b><span>확인 ›</span></a><% } %>
+  <div class="split"><h3>오늘부터 7일 이내</h3><small><%= upcoming.length %>개</small></div>
+  <% for(const item of upcoming.slice(0,5)){ %><%- include('partials/task',{item,compact:true,backPath}) %><% } %>
+  <% if(!upcoming.length){ %><p class="none">앞으로 7일 동안 마감인 과제가 없습니다.</p><% } else if(upcoming.length>5){ %><a class="more" href="/tasks?view=week">모두 보기 ›</a><% } %>
+ </section>
 </div>
