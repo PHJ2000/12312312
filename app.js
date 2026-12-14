@@ -104,7 +104,10 @@ function createApp() {
     res.locals.terms = [];
     res.locals.term = null;
     res.locals.now = plan.today(user?.timezone || "Asia/Seoul");
-    res.locals.messages = { success: req.flash("success"), error: req.flash("error") };
+    // Background session checks must not consume a redirect's one-time notice.
+    res.locals.messages = req.path === "/api/session"
+      ? { success: [], error: [] }
+      : { success: req.flash("success"), error: req.flash("error") };
     res.locals.zones = [
       ...new Set(
         ["Asia/Seoul", "UTC", user?.timezone, ...Intl.supportedValuesOf("timeZone")].filter(Boolean),
@@ -120,6 +123,10 @@ function createApp() {
       term_id: req.user?.active_term_id,
     }),
   );
+  app.get("/api/terms", require("./middlewares/auth").ensureAuthenticatedApi, async (req, res) => {
+    const terms = await require("./models/Term").overview(req.user);
+    res.json({ active_term_id: req.user.active_term_id, terms });
+  });
   app.post("/api/terms/import", require("./middlewares/auth").ensureAuthenticatedApi, async (req, res) => {
     if (!req.body?.data) throw new plan.InputError("학기 파일을 선택하세요.");
     const result = await require("./services/transfer").restore(req.user, req.body);

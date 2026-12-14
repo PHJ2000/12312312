@@ -17,7 +17,7 @@ Open [the planner](http://localhost:3000) and use 회원가입 to create an acco
 
 Under 학기와 계정, choose your timezone and create a term or keep the initial undated term. Add one or more weekly meetings per course in 시간표. The planner rejects overlaps and accepts adjacent classes. Create tasks in 과제, optionally as up to 16 independent weekly assignments. Use the dashboard to check off tasks. Deleted tasks can be restored from the trash. Removing a course keeps its assignments.
 
-Download an ICS file for term meetings and dated pending assignments. The initial term includes 16 weeks of meetings starting today. Calendar exports are snapshots. A JSON download contains the current term, notes and trash. Load it into a new term with a different name using the same account timezone. Imports support up to 4 MB, 100 courses and 2,000 tasks.
+Download an ICS file for term meetings and dated pending assignments. The initial term includes 16 weeks of meetings starting today. Calendar exports are snapshots. Use 다른 학기 자료 to download another term without switching. Each download link keeps the term shown on that page. A JSON download contains one term, notes and trash. Load it into a new term with a different name using the same account timezone. Imports support up to 4 MB, 100 courses and 2,000 tasks.
 
 ## Existing MySQL database
 
@@ -27,6 +27,6 @@ External access requires HTTPS and `NODE_ENV=production`. Use `TRUST_PROXY=1` on
 
 ## API and tests
 
-Keep the session cookie and get a CSRF token from `GET /api/session`. Send `_csrf` in forms and `X-CSRF-Token` for JSON writes. Refresh the token after sign-in. Use `/api/tasks` and `/api/timetable` for the selected term. Pass the current `term_id` and record `version` when editing. Reload after a 409 response.
+Keep the session cookie and get a CSRF token from `GET /api/session`. Send `_csrf` in forms and `X-CSRF-Token` for JSON writes. Refresh the token after sign-in, switching terms or restoring a term. An older tab can no longer submit changes to the new term. Copy any draft before refreshing. Get your term IDs and assignment counts from `GET /api/terms`. Use the optional `term_id` query parameter on `/export.json` and `/calendar.ics` to choose a specific term. Use `/api/tasks` and `/api/timetable` for the selected term. Pass the current `term_id` and record `version` when editing. Reload after a 409 response.
 
 Run `npm test` for unit tests. For integration tests configure a separate migrated database with a name ending in `_qa` or `_test` and run `PLANNER_TEST_DB=1 npm run test:db`.

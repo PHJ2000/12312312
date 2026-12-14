@@ -2,39 +2,36 @@
 const db = require("../config/db");
 const User = require("../models/User"),
   Course = require("../models/Course"),
-  Task = require("../models/Task");
+  Term = require("../models/Term");
 const { number, text, getTerm, getTask, getCourse, InputError, overlaps } = require("./plan");
 
-function snapshot(user, term) {
-  return db.transaction(async (tx) => {
-    const courses = await Course.list(user, tx),
-      tasks = await Task.list(user, tx);
-    return {
-      format: 1,
-      timezone: user.timezone,
-      term: { name: term.name, starts_on: term.starts_on, ends_on: term.ends_on },
-      courses: courses.map(({ id, name, professor, color, meetings }) => ({
+async function snapshot(user, selection) {
+  const { term, courses, tasks, timezone } = await Term.contents(user, selection.id);
+  return {
+    format: 1,
+    timezone,
+    term: { name: term.name, starts_on: term.starts_on, ends_on: term.ends_on },
+    courses: courses.map(({ id, name, professor, color, meetings }) => ({
+      id,
+      name,
+      professor,
+      color,
+      meetings,
+    })),
+    tasks: tasks.map(
+      ({ id, title, course_id, description, due_date, due_time, status, priority, removed_at }) => ({
         id,
-        name,
-        professor,
-        color,
-        meetings,
-      })),
-      tasks: tasks.map(
-        ({ id, title, course_id, description, due_date, due_time, status, priority, removed_at }) => ({
-          id,
-          title,
-          course_id,
-          description,
-          due_date,
-          due_time,
-          status,
-          priority,
-          in_trash: Boolean(removed_at),
-        }),
-      ),
-    };
-  });
+        title,
+        course_id,
+        description,
+        due_date,
+        due_time,
+        status,
+        priority,
+        in_trash: Boolean(removed_at),
+      }),
+    ),
+  };
 }
 function validate(payload, zone) {
   const { data } = payload;

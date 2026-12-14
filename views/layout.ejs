@@ -16,6 +16,12 @@
    <% for(const type of ['success','error']) { for (const message of messages[type]) { %>
      <p class="notice <%= type %>" role="<%= type==='error'?'alert':'status' %>"><%= message %></p>
    <% }} %>
+   <% if(user && term){ %>
+     <div class="notice error" id="term-notice" role="alert" hidden tabindex="-1" data-term="<%= term.id %>">
+       다른 화면에서 학기나 로그인이 변경되었습니다. 입력한 내용을 복사해 두고
+       <a href="/settings" target="_blank" rel="noopener">새 탭에서 학기 확인</a> 후 다시 시도하세요.
+     </div>
+   <% } %>
    <%- body %>
  </main>
  <%- include('partials/footer') %>

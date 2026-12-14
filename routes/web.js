@@ -3,15 +3,18 @@ const { ensureAuthenticated } = require("../middlewares/auth");
 const User = require("../models/User"),
   Task = require("../models/Task"),
   Course = require("../models/Course");
-const { InputError, number, plan, localDate, text } = require("../services/plan");
+const { InputError, number, plan, localDate, text, today } = require("../services/plan");
 const { dashboard, timetable } = require("../services/schedule");
+const Term = require("../models/Term");
 const { calendar } = require("../services/calendar");
 const router = express.Router();
 
 router.get("/", (req, res) => res.redirect(req.isAuthenticated() ? "/dashboard" : "/auth/login"));
 router.use(ensureAuthenticated);
 router.use(async (req, res, next) => {
-  const terms = await User.listTerms(req.user);
+  const terms = req.path === "/settings" && req.method === "GET"
+    ? await Term.overview(req.user)
+    : await User.listTerms(req.user);
   const term = terms.find((item) => item.id === req.user.active_term_id);
   if (!term) throw new InputError("학기 정보를 다시 불러와 주세요.", 409);
   Object.assign(res.locals, { term, terms });
@@ -230,15 +233,19 @@ router.post(
     "/settings",
   ),
 );
+function exportTerm(req) {
+  return req.query.term_id === undefined ? req.user.active_term_id : number(req.query.term_id, "학기");
+}
 router.get("/calendar.ics", async (req, res) => {
-  const { courses, tasks } = await all(req.user);
+  const { term, courses, tasks, timezone } = await Term.contents(req.user, exportTerm(req));
   res
-    .attachment("campus-" + res.locals.term.id + ".ics")
+    .attachment("campus-" + term.id + ".ics")
     .type("text/calendar")
-    .send(calendar(res.locals.term, courses, tasks, res.locals.now));
+    .send(calendar(term, courses, tasks, today(timezone)));
 });
 router.get("/export.json", async (req, res) => {
-  const payload = await require("../services/transfer").snapshot(req.user, res.locals.term);
-  res.attachment("term-" + res.locals.term.id + ".json").json(payload);
+  const id = exportTerm(req);
+  const payload = await require("../services/transfer").snapshot(req.user, { id });
+  res.attachment("term-" + id + ".json").json(payload);
 });
 module.exports = router;

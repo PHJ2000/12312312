@@ -1,4 +1,41 @@
-// Forms submit normally. Client-side code only adds repeated meeting fields and confirms irreversible actions.
+// The server enforces term ownership and checks the token on every write.
+// When a user returns to an old tab, keep any draft in the form for copying.
+const notice = document.querySelector("#term-notice");
+if (notice) {
+  const token = document.querySelector('form[action="/auth/logout"] input[name="_csrf"]').value;
+  let latest = 0;
+  async function checkTerm() {
+    if (document.hidden) return;
+    const request = ++latest;
+    try {
+      const response = await fetch("/api/session", { cache: "no-store" });
+      if (!response.ok) return;
+      const current = await response.json();
+      if (request === latest)
+        notice.hidden = current.authenticated && current.csrf === token &&
+          String(current.term_id) === notice.dataset.term;
+    } catch {
+      // An interrupted check is inconclusive. The server still validates submissions.
+    }
+  }
+  window.addEventListener("focus", checkTerm);
+  document.addEventListener("visibilitychange", checkTerm);
+  document.addEventListener("submit", (event) => {
+    if (notice.hidden || !event.target.elements.namedItem("term_id")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    notice.focus();
+    checkTerm();
+  }, true);
+}
+const selection = document.querySelector('form[action="/terms/select"] select');
+if (selection) {
+  const showTerm = () => {
+    document.querySelector("#term-preview").textContent = selection.selectedOptions[0].dataset.summary;
+  };
+  selection.addEventListener("change", showTerm);
+  showTerm();
+}
 const group = document.querySelector("#meetings");
 if (group) {
   const add = document.querySelector("#add-meeting");

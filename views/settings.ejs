@@ -3,12 +3,23 @@
  <div class="stack">
   <section class="panel stack">
    <h2>현재 학기</h2>
+   <div class="term-status">
+    <strong><%= term.name %></strong>
+    <dl class="term-counts">
+     <% for (const [key,label] of [['courses','강의'],['pending','할 일'],['completed','완료'],['trash','휴지통']]) { %>
+      <div><dt><%= label %></dt><dd><%= term[key] %></dd></div>
+     <% } %>
+    </dl>
+   </div>
    <form class="stack" method="post" action="/terms/select">
     <%- include('partials/token') %>
-    <label>학기 선택<select name="selected">
-     <% for(const t of terms){ %><option value="<%= t.id %>" <%= term.id===t.id?'selected':'' %>><%= t.name %></option><% } %>
+    <label>학기 선택<select name="selected" aria-describedby="term-preview">
+     <% for(const t of terms){ %>
+      <option value="<%= t.id %>" <%= term.id===t.id?'selected':'' %>
+        data-summary="<%= t.starts_on ? t.starts_on+' ~ '+t.ends_on : '기간 제한 없음' %> · 강의 <%= t.courses %>개 · 할 일 <%= t.pending %>개"><%= t.name %></option>
+     <% } %>
     </select></label>
-    <small><%= term.starts_on?term.starts_on+' ~ '+term.ends_on:'기본 학기는 기간 제한이 없습니다.' %></small>
+    <small id="term-preview" aria-live="polite"><%= term.starts_on?term.starts_on+' ~ '+term.ends_on:'현재 학기는 기간 제한이 없습니다.' %></small>
     <button>이 학기로 전환</button>
    </form>
   </section>
@@ -27,10 +38,11 @@
   </section>
   <section class="panel stack">
    <h2>현재 학기 내보내기</h2>
+   <strong><%= term.name %></strong>
    <p class="muted">캘린더에는 <%= term.starts_on?'학기 기간의':'오늘부터 16주간의' %> 수업과, 마감일이 있는 미완료 과제가 들어갑니다. 저장해 둔 파일은 자동 갱신되지 않습니다.</p>
-   <a class="button" href="/calendar.ics" download>캘린더 저장 · ICS</a>
+   <a class="button" href="/calendar.ics?term_id=<%= term.id %>" download>캘린더 저장 · ICS</a>
    <p class="muted">JSON에는 현재 학기의 강의, 과제 메모와 휴지통 항목까지 포함됩니다. 개인 장치에 보관하세요.</p>
-   <a class="button" href="/export.json" download>학기 자료 저장 · JSON</a>
+   <a class="button" href="/export.json?term_id=<%= term.id %>" download>학기 자료 저장 · JSON</a>
    <details class="import"><summary>파일에서 새 학기로 복원</summary>
     <form id="restore" class="stack">
      <%- include('partials/token') %>
@@ -44,6 +56,27 @@
   </section>
  </div>
  <div class="stack">
+  <% if (terms.length > 1) { %>
+   <section class="panel stack">
+    <h2>다른 학기 자료</h2>
+    <p class="muted">현재 학기를 바꾸지 않고도 강의와 과제 수를 확인하고 파일을 받을 수 있습니다.</p>
+    <ul class="term-history">
+     <% for (const item of terms) { if (item.id === term.id) continue; %>
+      <li>
+       <div><strong><%= item.name %></strong>
+        <small><%= item.starts_on ? item.starts_on+' ~ '+item.ends_on : '기간 제한 없음' %></small>
+       </div>
+       <p>강의 <%= item.courses %>개 · 할 일 <%= item.pending %>개 · 완료 <%= item.completed %>개 · 휴지통 <%= item.trash %>개</p>
+       <div class="actions">
+        <a class="button" href="/export.json?term_id=<%= item.id %>" download aria-label="<%= item.name %> 학기 자료 저장 JSON">자료 저장</a>
+        <a class="button" href="/calendar.ics?term_id=<%= item.id %>" download aria-label="<%= item.name %> 캘린더 저장 ICS">캘린더</a>
+       </div>
+      </li>
+     <% } %>
+    </ul>
+    <small>자료 저장 파일에는 과제 메모와 휴지통까지 포함됩니다. 개인 장치에 보관하세요.</small>
+   </section>
+  <% } %>
   <section class="panel stack">
    <h2>내 정보</h2>
    <form class="stack" method="post" action="/settings/profile">
