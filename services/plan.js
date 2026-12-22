@@ -6,6 +6,14 @@ class InputError extends Error {
     this.status = status;
   }
 }
+
+// Data from an older tab cannot be resubmitted as a correction to a newer record.
+class StaleEdit extends InputError {
+  constructor(message) {
+    super(message, 409);
+  }
+}
+
 const colors = { mint: "민트", blue: "파랑", violet: "보라", orange: "주황", pink: "분홍", lemon: "노랑" };
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 const priorityNames = ["", "높음", "보통", "낮음"];
@@ -134,39 +142,51 @@ function dates(task) {
   const first = DateTime.fromISO(task.due_date, { zone: "utc" });
   return Array.from({ length: task.weeks }, (_, weeks) => first.plus({ weeks }).toISODate());
 }
-function overdue(task, now) {
+function overdue(task, now, date = now.toISODate(), clock) {
   if (task.status === "done" || !task.due_date || task.removed_at) return false;
-  return (
-    task.due_date < now.toISODate() ||
-    Boolean(
-      task.due_date === now.toISODate() && task.due_time && task.due_time.slice(0, 5) < now.toFormat("HH:mm"),
-    )
-  );
+  if (task.due_date !== date) return task.due_date < date;
+  return Boolean(task.due_time && task.due_time.slice(0, 5) < (clock ?? now.toFormat("HH:mm")));
+}
+
+// A task due earlier today belongs to today, week and overdue simultaneously.
+// Use one local date and clock for every view, and keep the SQL ordering.
+function groupTasks(tasks, now) {
+  const date = now.toISODate();
+  const time = now.toFormat("HH:mm");
+  const last = now.plus({ days: 6 }).toISODate();
+  const groups = { pending: [], today: [], week: [], overdue: [], done: [], trash: [], all: [] };
+  for (const task of tasks) {
+    if (task.removed_at) {
+      groups.trash.push(task);
+      continue;
+    }
+    groups.all.push(task);
+    if (task.status === "done") {
+      groups.done.push(task);
+      continue;
+    }
+    groups.pending.push(task);
+    if (task.due_date === date) groups.today.push(task);
+    if (task.due_date >= date && task.due_date <= last) groups.week.push(task);
+    if (overdue(task, now, date, time)) groups.overdue.push(task);
+  }
+  return groups;
 }
 function plan(tasks, view, now) {
-  const d = now.toISODate(),
-    last = now.plus({ days: 6 }).toISODate();
-  return tasks.filter((t) => {
-    if (view === "trash") return Boolean(t.removed_at);
-    if (t.removed_at) return false;
-    if (view === "all") return true;
-    if (view === "done") return t.status === "done";
-    if (t.status === "done") return false;
-    if (view === "today") return t.due_date === d;
-    if (view === "week") return t.due_date >= d && t.due_date <= last;
-    if (view === "overdue") return overdue(t, now);
-    return true;
-  });
+  const groups = groupTasks(tasks, now);
+  return Object.hasOwn(groups, view) ? groups[view] : groups.pending;
 }
 function version(row, provided, required = false) {
   if (!row) throw new InputError("항목을 찾지 못했습니다.", 404);
   if (required || provided !== undefined) {
     if (row.version !== number(provided, "수정 버전"))
-      throw new InputError("다른 화면에서 먼저 변경했습니다. 새로고침 후 다시 시도하세요.", 409);
+      throw new StaleEdit("다른 화면에서 먼저 변경했습니다. 새로고침 후 다시 시도하세요.");
   }
 }
 module.exports = {
   InputError,
+  StaleEdit,
+  groupTasks,
   colors,
   priorityNames,
   weekdays,

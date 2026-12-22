@@ -1,4 +1,4 @@
-const { minuteOf, localDate, available, plan } = require("./plan");
+const { minuteOf, localDate, available, groupTasks } = require("./plan");
 const { DateTime } = require("luxon");
 function slots(courses) {
   return courses
@@ -13,7 +13,13 @@ function dashboard(now, requested, term, courses, tasks) {
     : now;
   const first = selected.startOf("week");
   const periods = slots(courses);
-  const pending = plan(tasks, "pending", now);
+  const { pending, done, overdue, week } = groupTasks(tasks, now);
+  const byDate = new Map();
+  for (const task of pending) {
+    if (!task.due_date) continue;
+    if (!byDate.has(task.due_date)) byDate.set(task.due_date, []);
+    byDate.get(task.due_date).push(task);
+  }
   const days = Array.from({ length: 7 }, (_, index) => {
     const d = first.plus({ days: index }),
       date = d.toISODate();
@@ -22,20 +28,19 @@ function dashboard(now, requested, term, courses, tasks) {
       day: d.day,
       weekday: d.weekday % 7,
       classes: available(term, date) ? periods.filter((p) => p.day_of_week === d.weekday % 7) : [],
-      tasks: pending.filter((t) => t.due_date === date),
+      tasks: byDate.get(date) || [],
     };
   });
   const focus = days[selected.weekday - 1];
-  const done = plan(tasks, "done", now).length;
   return {
     selected,
     first,
     days,
     focus,
-    done,
-    total: pending.length + done,
-    missed: plan(tasks, "overdue", now),
-    upcoming: plan(tasks, "week", now),
+    done: done.length,
+    total: pending.length + done.length,
+    missed: overdue,
+    upcoming: week,
     weekCount: days.reduce((n, d) => n + d.classes.length, 0),
   };
 }

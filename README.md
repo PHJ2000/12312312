@@ -82,6 +82,8 @@ npm start
 
 ## 검증
 
+`services/plan.js`의 `groupTasks`가 학생의 현지 시각을 기준으로 과제를 분류합니다. `services/taskList.js`는 같은 검색 조건에서 탭 집계와 복귀 주소를 만들고, `services/schedule.js`는 선택한 주의 일정과 오늘 기준 마감 목록을 나누어 표시합니다. 강의·과제를 함께 읽는 화면은 `Term.contents`에서 한 학기의 데이터를 일관되게 읽습니다. 다른 탭에서 이미 바뀐 항목은 `StaleEdit`로 구분해 저장 버튼을 제어합니다.
+
 ```bash
 npm test
 npm audit

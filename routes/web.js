@@ -3,7 +3,8 @@ const { ensureAuthenticated } = require("../middlewares/auth");
 const User = require("../models/User"),
   Task = require("../models/Task"),
   Course = require("../models/Course");
-const { InputError, number, plan, localDate, text, today } = require("../services/plan");
+const { InputError, StaleEdit, number, localDate, today } = require("../services/plan");
+const { taskList } = require("../services/taskList");
 const { dashboard, timetable } = require("../services/schedule");
 const Term = require("../models/Term");
 const { calendar } = require("../services/calendar");
@@ -38,15 +39,11 @@ function mutation(action, success, fallback) {
     }
   };
 }
-async function all(user) {
-  const [courses, tasks] = await Promise.all([Course.list(user), Task.list(user)]);
-  return { courses, tasks };
-}
 router.get("/dashboard", async (req, res) => {
-  const { courses, tasks } = await all(req.user);
+  const { term, courses, tasks } = await Term.contents(req.user);
   res.render("dashboard", {
     title: "한눈에 보기",
-    ...dashboard(res.locals.now, req.query.date, res.locals.term, courses, tasks),
+    ...dashboard(res.locals.now, req.query.date, term, courses, tasks),
   });
 });
 router.get("/courses", async (req, res) => {
@@ -64,7 +61,7 @@ async function courseForm(req, res, submitted, error) {
     title,
     course,
     values,
-    readOnly: error && error.status === 409 && /먼저 변경|학기가 바뀌/.test(error.message),
+    readOnly: error instanceof StaleEdit,
   });
 }
 router.get("/courses/new", (req, res) => courseForm(req, res));
@@ -92,15 +89,6 @@ router.post(
   ),
 );
 
-const views = {
-  pending: "할 일",
-  today: "오늘",
-  week: "7일 이내",
-  overdue: "기한 지남",
-  done: "완료",
-  trash: "휴지통",
-  all: "전체",
-};
 function back(req) {
   const value = req.body.back;
   if (value === "/dashboard") return value;
@@ -108,30 +96,11 @@ function back(req) {
   return "/tasks";
 }
 router.get("/tasks", async (req, res) => {
-  const { tasks, courses } = await all(req.user);
-  const view = Object.hasOwn(views, req.query.view) ? req.query.view : "pending";
-  const q = text(req.query.q, "검색어", 100);
-  const course = req.query.course ? number(req.query.course, "강의") : null;
-  const priority = req.query.priority ? number(req.query.priority, "우선순위", 1, 3) : null;
-  const filtered = tasks.filter(
-    (t) =>
-      (!course || t.course_id === course) &&
-      (!priority || t.priority === priority) &&
-      [t.title, t.course_name, t.description].some((v) => v?.toLowerCase().includes(q.toLowerCase())),
-  );
-  const tabs = Object.entries(views).map(([key, label]) => ({
-    key,
-    label,
-    count: plan(filtered, key, res.locals.now).length,
-    href: "/tasks?" + new URLSearchParams({ view: key, q, course: course || "", priority: priority || "" }),
-  }));
-  const list = plan(filtered, view, res.locals.now);
-  const backPath =
-    "/tasks?" + new URLSearchParams({ view, q, course: course || "", priority: priority || "" });
-  res.render("tasks", { title: "과제", courses, tasks: list, view, q, course, priority, tabs, backPath });
+  const { tasks, courses } = await Term.contents(req.user);
+  res.render("tasks", { title: "과제", courses, ...taskList(tasks, req.query, res.locals.now) });
 });
 async function taskForm(req, res, submitted, error) {
-  const { courses, tasks } = await all(req.user);
+  const { courses, tasks } = await Term.contents(req.user);
   const task = req.params.id
     ? tasks.find((t) => t.id === number(req.params.id, "과제") && !t.removed_at)
     : null;

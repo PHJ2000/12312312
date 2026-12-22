@@ -1,5 +1,5 @@
 const db = require("../config/db");
-const { InputError, text, timezone, getTerm, number } = require("../services/plan");
+const { InputError, StaleEdit, text, timezone, getTerm, number } = require("../services/plan");
 
 async function findByEmail(email) {
   const [[user]] = await db.execute(
@@ -48,7 +48,7 @@ function edit(user, termId, work) {
       fresh.active_term_id !== user.active_term_id ||
       (termId !== undefined && number(termId, "학기") !== fresh.active_term_id)
     )
-      throw new InputError("선택한 학기가 바뀌었습니다. 새로고침하세요.", 409);
+      throw new StaleEdit("선택한 학기가 바뀌었습니다. 새로고침하세요.");
     return work(tx);
   });
 }
