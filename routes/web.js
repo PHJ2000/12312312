@@ -4,6 +4,8 @@ const User = require("../models/User"),
   Task = require("../models/Task"),
   Course = require("../models/Course");
 const { InputError, StaleEdit, number, localDate, today } = require("../services/plan");
+const { classTasks, maxDays } = require("../services/classTasks");
+const { DateTime } = require("luxon");
 const { taskList } = require("../services/taskList");
 const { dashboard, timetable } = require("../services/schedule");
 const Term = require("../models/Term");
@@ -132,6 +134,42 @@ router.get("/tasks", async (req, res) => {
   const { tasks, courses } = await Term.contents(req.user);
   res.render("tasks", { title: "과제", courses, ...taskList(tasks, req.query, res.locals.now) });
 });
+async function assignmentForm(req, res, mode) {
+  let preview = null, status = 200, snapshot;
+  let values = req.body || {};
+  try {
+    if (mode === "save") {
+      const ids = await Term.addClassTasks(req.user, values);
+      req.flash("success", "수업일에 맞춰 과제 " + ids.length + "건을 등록했습니다.");
+      return res.redirect(303, "/tasks?course=" + number(values.course_id, "강의"));
+    }
+    if (mode === "preview") {
+      snapshot = await Term.contents(req.user);
+      preview = classTasks(snapshot, values);
+    }
+  } catch (e) {
+    const error = handled(e);
+    res.locals.messages.error = [error.message];
+    status = error.status;
+  }
+  const { courses, term, timezone } = snapshot || await Term.contents(req.user);
+  if (req.method === "GET") {
+    const date = today(timezone).toISODate();
+    const from = term.starts_on && (date < term.starts_on || date > term.ends_on) ? term.starts_on : date;
+    const end = DateTime.fromISO(from, { zone: "utc" }).plus({ days: maxDays - 1 }).toISODate();
+    const last = term.ends_on || "2099-12-31";
+    values = { course_id: req.query.course, from, to: end > last ? last : end, days_before: 0, priority: 2 };
+  }
+  return res.status(status).render("class-tasks", {
+    title: preview ? "수업일별 과제 확인" : "수업일에 맞춰 과제 추가",
+    term, timezone, values, preview, courses: courses.filter((c) => c.meetings.length),
+  });
+}
+router.get("/tasks/classes", (req, res) => assignmentForm(req, res, "edit"));
+router.post("/tasks/classes/edit", (req, res) => assignmentForm(req, res, "edit"));
+router.post("/tasks/classes/preview", (req, res) => assignmentForm(req, res, "preview"));
+router.post("/tasks/classes", (req, res) => assignmentForm(req, res, "save"));
+
 async function taskForm(req, res, submitted, error) {
   const { courses, tasks } = await Term.contents(req.user);
   const task = req.params.id

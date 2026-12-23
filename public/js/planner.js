@@ -145,3 +145,15 @@ if (restore) {
     }
   });
 }
+
+const datePicks = document.querySelector("#class-picks");
+const classSubmit = document.querySelector("#class-submit");
+if (classSubmit) {
+  function updateCount() {
+    const count = datePicks.querySelectorAll('input[name="selected"]:checked:enabled').length;
+    classSubmit.disabled = !count;
+    classSubmit.textContent = "과제 " + count + "건 등록";
+  }
+  datePicks.addEventListener("change", updateCount);
+  updateCount();
+}

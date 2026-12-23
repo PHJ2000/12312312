@@ -16,20 +16,16 @@ function original(course, term, values) {
 }
 
 // Luxon may move a missing wall time across a daylight-saving gap.
+function wallTime(date, clock, zone) {
+  const value = DateTime.fromISO(date + "T" + clock, { zone });
+  return value.isValid && value.toISODate() === date && value.toFormat("HH:mm") === clock.slice(0, 5)
+    ? value
+    : null;
+}
 function wallTimes(date, meeting, zone) {
-  const from = DateTime.fromISO(date + "T" + meeting.start_time, { zone });
-  const to = DateTime.fromISO(date + "T" + meeting.end_time, { zone });
-  if (
-    !from.isValid ||
-    !to.isValid ||
-    to <= from ||
-    from.toISODate() !== date ||
-    to.toISODate() !== date ||
-    from.toFormat("HH:mm") !== meeting.start_time.slice(0, 5) ||
-    to.toFormat("HH:mm") !== meeting.end_time.slice(0, 5)
-  )
-    return null;
-  return { from, to };
+  const from = wallTime(date, meeting.start_time, zone);
+  const to = wallTime(date, meeting.end_time, zone);
+  return from && to && to > from ? { from, to } : null;
 }
 function parseChange(course, term, input, zone) {
   if (!input || typeof input !== "object") throw new InputError("휴강·보강 정보를 확인하세요.");
@@ -122,4 +118,4 @@ function checkChanges(courses) {
     }
   }
 }
-module.exports = { occurrences, parseChange, original, originalKey, checkChanges, wallTimes };
+module.exports = { occurrences, parseChange, original, originalKey, checkChanges, wallTime, wallTimes };

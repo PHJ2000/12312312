@@ -1,0 +1,71 @@
+<div class="form-wrap">
+ <div class="split page-title">
+  <div><p class="eyebrow"><%= term.name %> · <%= timezone %></p><h1><%= title %></h1></div>
+  <a href="/tasks" class="more">목록으로 돌아가기</a>
+ </div>
+ <% if(preview){ const {task,rows}=preview, count=rows.filter((item)=>!item.blocked).length; %>
+ <form action="/tasks/classes" method="post" id="class-picks" class="panel stack">
+  <%- include('partials/token') %>
+  <% for(const [name,value] of Object.entries({title:task.title, course_id:task.course_id, priority:task.priority, from:preview.from, to:preview.to, days_before:preview.days_before, due_time:preview.due_time, version:preview.version, timezone:preview.timezone})){ %>
+   <input type="hidden" name="<%= name %>" value="<%= value??'' %>">
+  <% } %>
+  <textarea name="description" hidden><%= task.description %></textarea>
+  <div>
+   <p class="eyebrow"><%= preview.course %> · 우선순위 <%= plan.priorityNames[task.priority] %></p>
+   <h2><%= task.title %></h2>
+   <% if(task.description){ %><p class="assignment-note"><%= task.description %></p><% } %>
+  </div>
+  <div>
+   <p><%= preview.from %> – <%= preview.to %> · 수업 <%= rows.length %>일</p>
+   <small>휴강은 제외하고, 보강은 변경된 날짜에 반영합니다. 이미 같은 제목과 마감일의 과제가 있는 날은 선택할 수 없습니다. 휴지통도 확인합니다.</small>
+  </div>
+  <% if(rows.length){ %>
+   <div class="date-picks">
+    <% for(const item of rows){ %>
+    <label class="date-pick">
+     <input type="checkbox" name="selected" value="<%= item.date %>" <%= item.blocked?'disabled':'checked' %>>
+     <span><b><%= item.date %> (<%= plan.dayName(item.date) %>)</b><small><%= item.start %> 수업<%= item.lessons>1?' 외 '+(item.lessons-1)+'회':'' %><%= item.moved?' · 보강 포함':'' %></small></span>
+     <span>마감 <%= item.due_date %> <%= item.due_time %><% if(item.blocked){ %><small><%= item.blocked %> · 제외</small><% } %></span>
+    </label>
+    <% } %>
+   </div>
+  <% } else { %><p class="muted">선택한 기간에 진행하는 수업이 없습니다. 강의와 수업 기간을 확인하세요.</p><% } %>
+  <small>체크한 날짜만 저장합니다. 저장한 뒤에는 시간표를 바꿔도 과제 마감이 유지됩니다.</small>
+  <div class="actions right">
+   <button formaction="/tasks/classes/edit">조건 수정</button>
+   <% if(count){ %><button id="class-submit" class="primary">선택한 과제 등록</button><% } %>
+  </div>
+ </form>
+ <% }else if(courses.length){ %>
+ <form action="/tasks/classes/preview" method="post" class="panel stack">
+  <%- include('partials/token') %>
+  <p>실제 수업이 있는 날마다 한 건씩 만듭니다. 미리보기에서 필요한 날짜만 고르세요.</p>
+  <label>과제명<input name="title" required maxlength="255" value="<%= values.title||'' %>" placeholder="예) 실습 일지 제출"></label>
+  <div class="fields">
+   <label>강의<select name="course_id" required>
+    <% for(const c of courses){ %><option value="<%= c.id %>" <%= Number(values.course_id)===c.id?'selected':'' %>><%= c.name %></option><% } %>
+   </select></label>
+   <label>우선순위<select name="priority">
+    <% for(const rank of [1,2,3]){ %><option value="<%= rank %>" <%= Number(values.priority)===rank?'selected':'' %>><%= plan.priorityNames[rank] %></option><% } %>
+   </select></label>
+  </div>
+  <div class="fields">
+   <% for(const key of ["from","to"]){ %>
+    <label><%= key==='from'?'수업 기간 시작':'수업 기간 끝' %><input type="date" name="<%= key %>" required min="<%= term.starts_on||'2000-01-01' %>" max="<%= term.ends_on||'2099-12-31' %>" value="<%= values[key]||'' %>"></label>
+   <% } %>
+  </div>
+  <small>학기 안에서 112일까지 지정하세요. 휴강은 제외하고 보강은 실제 수업일에 포함합니다.</small>
+  <div class="fields">
+   <label>마감일<select name="days_before">
+    <% for(let n=0;n<=7;n++){ %><option value="<%= n %>" <%= Number(values.days_before)===n?'selected':'' %>><%= n?'수업 '+n+'일 전':'수업 당일' %></option><% } %>
+   </select></label>
+   <label>마감 시각<input type="time" name="due_time" value="<%= values.due_time||'' %>"></label>
+  </div>
+  <small>시각을 비워 두면 그 수업일의 첫 수업 시작 시각을 사용합니다. 개강 전에도 마감될 수 있습니다.</small>
+  <label>메모<textarea name="description" rows="3" maxlength="5000"><%= values.description||'' %></textarea></label>
+  <div class="actions right"><a href="/tasks" class="button">취소</a><button class="primary">수업일 미리보기</button></div>
+ </form>
+ <% }else{ %>
+ <div class="panel empty"><p>시간이 정해진 강의를 먼저 등록하세요.</p><a class="button primary" href="/courses">시간표 보기</a></div>
+ <% } %>
+</div>

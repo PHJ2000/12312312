@@ -25,28 +25,32 @@ async function verifyCourse(tx, user, courseId) {
   ]);
   if (!record) throw new InputError("이 학기에 등록된 강의를 선택하세요.");
 }
+// Callers have validated the course and hold the account lock.
+async function persist(tx, user, task) {
+  const [result] = await tx.execute(
+    `INSERT INTO tasks(user_id,term_id,course_id,title,description,due_date,due_time,priority,status,removed_at)
+     VALUES(?,?,?,?,?,?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))`,
+    [
+      user.id,
+      user.active_term_id,
+      task.course_id,
+      task.title,
+      task.description,
+      task.due_date,
+      task.due_time,
+      task.priority,
+      task.status ?? "pending",
+      task.in_trash ?? false,
+    ],
+  );
+  return result.insertId;
+}
 function create(user, values) {
   const task = getTask(values);
   return User.edit(user, values.term_id, async (tx) => {
     await verifyCourse(tx, user, task.course_id);
     const ids = [];
-    for (const date of dates(task)) {
-      const [result] = await tx.execute(
-        `INSERT INTO tasks(user_id,term_id,course_id,title,description,due_date,due_time,priority)
-       VALUES(?,?,?,?,?,?,?,?)`,
-        [
-          user.id,
-          user.active_term_id,
-          task.course_id,
-          task.title,
-          task.description,
-          date,
-          task.due_time,
-          task.priority,
-        ],
-      );
-      ids.push(result.insertId);
-    }
+    for (const date of dates(task)) ids.push(await persist(tx, user, { ...task, due_date: date }));
     return ids;
   });
 }
@@ -109,4 +113,4 @@ function move(user, id, values, action) {
     }
   });
 }
-module.exports = { list, one, create, update, move };
+module.exports = { list, one, persist, create, update, move };

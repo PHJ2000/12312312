@@ -1,39 +1,15 @@
 // Persist only the validated academic content, with newly allocated IDs.
 const User = require("../models/User"),
   Course = require("../models/Course"),
+  Task = require("../models/Task"),
   Term = require("../models/Term");
 const { number, text, getTerm, getTask, getCourse, InputError, overlaps } = require("./plan");
 
+const { termFile, maxCourses, maxTasks } = require("./termFile");
 const { parseChange, checkChanges } = require("./occurrences");
 
 async function snapshot(user, selection) {
-  const { term, courses, tasks, timezone } = await Term.contents(user, selection.id);
-  return {
-    format: courses.some((c) => c.changes?.length) ? 2 : 1,
-    timezone,
-    term: { name: term.name, starts_on: term.starts_on, ends_on: term.ends_on },
-    courses: courses.map(({ id, name, professor, color, meetings, changes }) => ({
-      id,
-      name,
-      professor,
-      color,
-      meetings,
-      ...(changes?.length ? { changes } : {}),
-    })),
-    tasks: tasks.map(
-      ({ id, title, course_id, description, due_date, due_time, status, priority, removed_at }) => ({
-        id,
-        title,
-        course_id,
-        description,
-        due_date,
-        due_time,
-        status,
-        priority,
-        in_trash: Boolean(removed_at),
-      }),
-    ),
-  };
+  return termFile(await Term.contents(user, selection.id));
 }
 function validate(payload, zone) {
   const { data } = payload;
@@ -43,8 +19,8 @@ function validate(payload, zone) {
     !data.term ||
     !Array.isArray(data.courses) ||
     !Array.isArray(data.tasks) ||
-    data.courses.length > 100 ||
-    data.tasks.length > 2000
+    data.courses.length > maxCourses ||
+    data.tasks.length > maxTasks
   )
     throw new InputError("학기 파일의 형식과 개수를 확인하세요.");
   if (data.timezone !== zone) throw new InputError("먼저 계정 시간대를 내보낸 학기와 같게 맞추세요.");
@@ -101,23 +77,9 @@ async function restore(user, payload) {
         const newId = await Course.persist(tx, { ...user, active_term_id: termId }, course);
         ids.set(course.id, newId);
       }
+      const scope = { ...user, active_term_id: termId };
       for (const task of tasks) {
-        await tx.execute(
-          `INSERT INTO tasks(user_id,term_id,course_id,title,description,due_date,due_time,priority,status,removed_at)
-       VALUES(?,?,?,?,?,?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))`,
-          [
-            user.id,
-            termId,
-            ids.get(task.course_id) ?? null,
-            task.title,
-            task.description,
-            task.due_date,
-            task.due_time,
-            task.priority,
-            task.status,
-            task.in_trash,
-          ],
-        );
+        await Task.persist(tx, scope, { ...task, course_id: ids.get(task.course_id) ?? null });
       }
       await tx.execute("UPDATE users SET active_term_id=? WHERE id=?", [termId, user.id]);
       return { termId, courses: courses.length, tasks: tasks.length };

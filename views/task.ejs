@@ -22,6 +22,9 @@
   </div>
   <small>기준 시간대는 <%= user.timezone %>입니다. 마감일만 지정하면 그날이 끝날 때까지 표시합니다.</small>
   <% if(!task){ %>
+   <% if(courses.some((c) => c.meetings.length)){ %>
+    <small>휴강과 보강에 맞춰 여러 건을 만들려면 <a href="/tasks/classes<%= Number(values.course_id)?'?course='+Number(values.course_id):'' %>">수업일별 추가</a>를 사용하세요. 지금 입력한 내용은 옮겨지지 않습니다.</small>
+   <% } %>
    <label>반복<select name="weeks">
     <% for(let n=1;n<=16;n++){ %><option value="<%= n %>" <%= Number(values.weeks)===n?'selected':'' %>><%= n===1?'반복 안 함':'매주 · 총 '+n+'회' %></option><% } %>
    </select><small>첫 마감일을 포함해 매주 독립된 과제를 만듭니다. 저장 후 개별 수정할 수 있습니다.</small></label>

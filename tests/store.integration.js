@@ -181,3 +181,86 @@ test("보강일과 연결된 강의를 한 번에 복원하고 잘못된 이전 
   assert.equal(rows.length, 0);
   assert.deepEqual(await snapshot(active, { id: term_id }), data);
 });
+
+test("수업일 과제 등록은 같은 요청 여섯 건 중 한 묶음만 반영하고 학기·시간대·강의 변경을 확인한다", async () => {
+  const Term = require("../models/Term");
+  const user = await student(),
+    other = await student();
+  const course_id = await Course.save(user, bio);
+  const request = {
+    title: "매회 제출",
+    term_id: user.active_term_id,
+    course_id,
+    version: 1,
+    timezone: user.timezone,
+    from: "2027-03-01",
+    to: "2027-03-10",
+    days_before: 1,
+    selected: ["2027-03-01", "2027-03-03"],
+  };
+  await assert.rejects(() => Term.addClassTasks(other, { ...request, term_id: other.active_term_id }), {
+    status: 404,
+  });
+  const race = await Promise.allSettled(Array.from({ length: 6 }, () => Term.addClassTasks(user, request)));
+  assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(race.filter((r) => r.reason?.status === 409).length, 5);
+  await assert.rejects(
+    () => Term.addClassTasks(user, { ...request, selected: ["2027-03-08", "2027-03-03"] }),
+    { status: 409 },
+  );
+  const pending = { ...request, selected: ["2027-03-08", "2027-03-10"] };
+  await Course.change(user, course_id, {
+    term_id: user.active_term_id,
+    version: 1,
+    action: "skip",
+    original_date: "2027-03-01",
+    original_start: "10:00",
+  });
+  await assert.rejects(() => Term.addClassTasks(user, pending), { status: 409 });
+  await User.saveProfile(user, { name: "가상 학생", timezone: "UTC" });
+  await assert.rejects(() => Term.addClassTasks(user, { ...pending, version: 2 }), { status: 409 });
+  assert.deepEqual(
+    (await Task.list(user)).map((t) => t.due_date),
+    ["2027-02-28", "2027-03-02"],
+  );
+  await User.addTerm(user, { name: "다음 학기", starts_on: "2027-09-01", ends_on: "2027-12-30" });
+  await assert.rejects(() => Term.addClassTasks(user, { ...pending, version: 2, timezone: "UTC" }), {
+    status: 409,
+  });
+  assert.equal((await Task.list(await User.findById(user.id))).length, 0);
+});
+
+test("수업일별 과제로 한글 메모를 복제할 때 백업이 4MB를 넘으면 전체를 되돌린다", async () => {
+  const Term = require("../models/Term");
+  const { classTasks } = require("../services/classTasks");
+  const user = await student();
+  const course_id = await Course.save(user, bio);
+  const description = "가".repeat(5000);
+  await Task.create(user, { title: "기존", description });
+  for (let step = 0; step < 8; step++) {
+    await db.execute(
+      `INSERT INTO tasks(user_id,term_id,title,description)
+       SELECT user_id,term_id,title,description FROM tasks WHERE user_id=? AND term_id=?`,
+      [user.id, user.active_term_id],
+    );
+  }
+  const input = {
+    course_id,
+    term_id: user.active_term_id,
+    title: "새 과제",
+    description,
+    days_before: 0,
+    from: "2027-03-01",
+    to: "2027-06-20",
+    timezone: user.timezone,
+    version: 1,
+  };
+  const { rows } = classTasks(await Term.contents(user), input);
+  assert.equal(rows.length, 32);
+  await assert.rejects(
+    () => Term.addClassTasks(user, { ...input, selected: rows.map((r) => r.date) }),
+    /4MB/,
+  );
+  assert.equal((await Task.list(user)).length, 256);
+  assert.equal((await Term.addClassTasks(user, { ...input, selected: rows[0].date })).length, 1);
+});

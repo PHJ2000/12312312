@@ -1361,3 +1361,46 @@ progress::-moz-progress-bar {
 }
 .adjustment .more { flex-shrink: 0; }
 .adjustment:hover { border-color: currentColor; }
+
+.assignment-note {
+  white-space: pre-wrap;
+  max-height: 9rem;
+  overflow: auto;
+}
+.date-pick {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  padding: 14px;
+  gap: 6px 14px;
+  border-top: 1px solid var(--edge);
+  cursor: pointer;
+}
+.date-pick:has(:checked) {
+  background: var(--soft);
+}
+.date-pick:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.date-pick small {
+  display: block;
+  font-weight: 480;
+}
+.date-pick input {
+  margin: 0;
+  min-height: auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+@media (max-width: 620px) {
+  .date-pick {
+    grid-template-columns: 22px minmax(0, 1fr);
+    padding: 12px 9px;
+    gap: 4px 10px;
+  }
+  .date-pick input {
+    grid-row: span 2;
+  }
+}
