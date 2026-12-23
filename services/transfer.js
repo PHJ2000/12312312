@@ -1,5 +1,4 @@
 // Persist only the validated academic content, with newly allocated IDs.
-const db = require("../config/db");
 const User = require("../models/User"),
   Course = require("../models/Course"),
   Term = require("../models/Term");
