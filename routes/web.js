@@ -9,7 +9,8 @@ const { DateTime } = require("luxon");
 const { taskList } = require("../services/taskList");
 const { dashboard, timetable } = require("../services/schedule");
 const Term = require("../models/Term");
-const { calendar } = require("../services/calendar");
+const { calendar, studyCalendar } = require("../services/calendar");
+const { studyWeek, selectedTimes } = require("../services/study");
 const { original, originalKey } = require("../services/occurrences");
 const router = express.Router();
 
@@ -48,6 +49,19 @@ router.get("/dashboard", async (req, res) => {
     title: "한눈에 보기",
     ...dashboard(res.locals.now, req.query.date, term, courses, tasks),
   });
+});
+router.get("/dashboard/study", async (req, res) => {
+  const data = await Term.contents(req.user);
+  const week = studyWeek(today(data.timezone), req.query, data);
+  res.render("study", { title: "주간 공강 찾기", term: data.term, timezone: data.timezone, ...week });
+});
+router.get("/dashboard/study.ics", async (req, res) => {
+  const data = await Term.contents(req.user);
+  const now = today(data.timezone);
+  const times = selectedTimes(now, req.query, data);
+  res.attachment("study-" + times.from.toISODate() + "-" + times.from.toFormat("HHmm") + ".ics")
+    .type("text/calendar")
+    .send(studyCalendar(now, data.term.id, times));
 });
 router.get("/courses", async (req, res) => {
   const courses = await Course.list(req.user);

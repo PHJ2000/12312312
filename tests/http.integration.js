@@ -54,6 +54,19 @@ test("가입, 세션 교체, 다른 출처와 누락 토큰 거부, 완료 및 �
     const response = await form(client, "/auth/login", { ...credentials, _csrf: await token(client) });
     assert.equal(response.headers.get("location"), "/dashboard");
   }
+  const termId = (await (await a("/api/session")).json()).term_id;
+  const study = "/dashboard/study";
+  const query = "?date=2027-03-10&zone=Asia%2FSeoul&start=09:00&end=18:00&term_id=";
+  assert.equal((await browser()(study)).status, 302);
+  assert.equal((await a(study + "?minutes=10&minutes=20")).status, 400);
+  const data = await a(study + "?date=2027-03-10");
+  assert.equal(data.status, 200);
+  assert.match(await data.text(), /2027-03-10 09:00 – 18:00/);
+  assert.equal((await b(study + ".ics" + query + (termId + 1))).status, 409);
+  const file = await b(study + ".ics" + query + termId);
+  assert.equal(file.status, 200);
+  assert.match(file.headers.get("content-type"), /text\/calendar/);
+  assert.match(await file.text(), /DTSTART:20270310T000000Z/);
   const current = await token(a);
   assert.notEqual(current, csrf);
   const options = {

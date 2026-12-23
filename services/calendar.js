@@ -22,10 +22,7 @@ function fold(line) {
   }
   return out;
 }
-// Expand weekly meetings in the student's zone. UTC timestamps keep each
-// occurrence correct across daylight-saving changes without client tz data.
-function calendar(term, courses, tasks, now) {
-  const zone = now.zoneName;
+function writer(now) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -46,6 +43,23 @@ function calendar(term, courses, tasks, now) {
       "END:VEVENT",
     );
   };
+  function finish() {
+    lines.push("END:VCALENDAR");
+    return lines.map(fold).join("\r\n") + "\r\n";
+  }
+  return { add, finish };
+}
+function studyCalendar(now, termId, { from, to }) {
+  const { add, finish } = writer(now);
+  add("study-" + termId + "-" + utc(from) + "-" + utc(to), "자율 학습", 0, from, to);
+  return finish();
+}
+
+// Expand weekly meetings in the student's zone. UTC timestamps keep each
+// occurrence correct across daylight-saving changes without client tz data.
+function calendar(term, courses, tasks, now) {
+  const zone = now.zoneName;
+  const { add, finish } = writer(now);
   const start = term.starts_on ? DateTime.fromISO(term.starts_on, { zone }) : now.startOf("day");
   const last = term.ends_on ? DateTime.fromISO(term.ends_on, { zone }) : start.plus({ days: 111 });
   const periods = occurrences(courses);
@@ -80,7 +94,6 @@ function calendar(term, courses, tasks, now) {
       !task.due_time,
     );
   }
-  lines.push("END:VCALENDAR");
-  return lines.map(fold).join("\r\n") + "\r\n";
+  return finish();
 }
-module.exports = { calendar, fold };
+module.exports = { calendar, studyCalendar, fold };

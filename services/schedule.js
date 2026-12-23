@@ -1,4 +1,4 @@
-const { minuteOf, localDate, available, groupTasks } = require("./plan");
+const { InputError, minuteOf, localDate, available, groupTasks } = require("./plan");
 const { DateTime } = require("luxon");
 const { occurrences, wallTimes } = require("./occurrences");
 function slots(courses) {
@@ -12,7 +12,10 @@ function dashboard(now, requested, term, courses, tasks) {
   const selected = requested
     ? DateTime.fromISO(localDate(requested, true), { zone: now.zoneName, locale: "ko-KR" })
     : now;
-  const first = selected.startOf("week");
+  if (requested && selected.toISODate() !== requested)
+    throw new InputError("이 시간대에는 없는 날짜입니다.");
+  // Step over calendar labels, even where an offset change skipped an entire day.
+  const first = DateTime.fromISO(selected.toISODate(), { zone: "utc" }).startOf("week");
   const periods = occurrences(courses);
   const { pending, done, overdue, week } = groupTasks(tasks, now);
   const byDate = new Map();
@@ -24,13 +27,14 @@ function dashboard(now, requested, term, courses, tasks) {
   const days = Array.from({ length: 7 }, (_, index) => {
     const d = first.plus({ days: index }),
       date = d.toISODate();
+    const slots = available(term, date) ? periods.on(date, d.weekday % 7) : [];
+    const classes = slots.filter((slot) => wallTimes(date, slot, now.zoneName));
     return {
       date,
       day: d.day,
       weekday: d.weekday % 7,
-      classes: available(term, date)
-        ? periods.on(date, d.weekday % 7).filter((slot) => wallTimes(date, slot, now.zoneName))
-        : [],
+      classes,
+      missingTime: classes.length !== slots.length,
       changes: periods.notices.get(date) || [],
       adjusted: periods.notices.has(date) || periods.additions.has(date),
       tasks: byDate.get(date) || [],

@@ -1,0 +1,63 @@
+<%
+ const weekLink = (weeks) => {
+    const date = first.plus({days:7 * weeks + 3}).toISODate();
+    if (!date.startsWith("20")) return null;
+    return "/dashboard/study?" + new URLSearchParams({date,...filters}) + "#study-results";
+ };
+ const exportLink = (date, slot) => "/dashboard/study.ics?" + new URLSearchParams({
+   date,...filters,term_id:term.id,zone:timezone,start:slot.start,end:slot.end
+ });
+%>
+<div class="split page-title">
+ <div><p class="eyebrow"><%= term.name %> · <%= timezone %></p><h1><%= title %></h1></div>
+ <a href="/dashboard?date=<%= focus.date %>" class="more">홈으로 돌아가기</a>
+</div>
+<section class="panel">
+ <form method="get" action="/dashboard/study#study-results" class="study-filters">
+  <label>기준 날짜<input type="date" name="date" min="2000-01-01" max="2099-12-31" required value="<%= focus.date %>"></label>
+  <label>시작 시각<input type="time" name="from" required value="<%= filters.from %>"></label>
+  <label>종료 시각<input type="time" name="until" required value="<%= filters.until %>"></label>
+  <label>최소 시간(분)<input type="number" name="minutes" required min="5" max="720" value="<%= filters.minutes %>"></label>
+  <label>조회할 날<select name="only">
+   <option value="0">주 전체</option>
+   <option value="1" <%= filters.only==="1"?"selected":"" %>>수업 있는 날만</option>
+  </select></label>
+  <button class="primary">공강 조회</button>
+ </form>
+ <p class="study-help">휴강과 보강을 반영해 첫 수업 전과 마지막 수업 후까지 찾아요. 시간 미정 강의, 과제, 개인 일정은 계산에서 제외해요.</p>
+</section>
+<section class="panel" id="study-results" tabindex="-1" aria-labelledby="study-summary">
+ <div class="split">
+  <div>
+   <p class="eyebrow"><%= first.toFormat('yyyy. M. d.') %> – <%= first.plus({days:6}).toFormat('yyyy. M. d.') %></p>
+   <h2 id="study-summary"><%= filters.minutes %>분 이상 공강 <span class="total"><%= count %>개</span></h2>
+  </div>
+  <div class="actions">
+   <% if(weekLink(-1)){ %><a href="<%= weekLink(-1) %>" class="button small">‹ 이전 주</a><% } %>
+   <% if(weekLink(1)){ %><a href="<%= weekLink(1) %>" class="button small">다음 주 ›</a><% } %>
+  </div>
+ </div>
+ <p class="study-help"><%= count?"시간을 누르면 그 구간만 ‘자율 학습’ 일정으로 저장해요(ICS). 가져온 일정은 시간표가 바뀌어도 유지돼요.":"조건에 맞는 공강이 없어요. 시간을 넓히거나 최소 시간을 줄여 보세요." %></p>
+ <% for(const row of rows){ if(row.noClass) continue; %>
+  <article class="study-row" data-date="<%= row.date %>">
+   <div>
+    <h3>
+     <% if(row.date.startsWith('20')){ %><a href="/dashboard?date=<%= row.date %>"><% } %>
+     <%= Number(row.date.slice(5,7)) %>월 <%= row.day %>일 (<%= plan.weekdays[row.weekday] %>)<% if(row.date.startsWith('20')){ %></a><% } %>
+    </h3>
+    <% if(!row.excluded){ %>
+     <small>수업 <%= row.classes.length %>개<%= row.adjusted?' · 변경 반영':'' %><%= row.tasks.length?' · 마감 '+row.tasks.length+'개':'' %></small>
+    <% } %>
+   </div>
+   <div class="study-slots">
+    <% if(!row.windows.length){ %><small><%= row.excluded || "조건에 맞는 공강 없음" %></small><% } %>
+    <% for(const slot of row.windows){ %>
+     <a href="<%= exportLink(row.date,slot) %>" class="study-slot"
+        aria-label="<%= row.date %> <%= slot.start %> – <%= slot.end %> · <%= slot.length %>분 자율 학습 ICS 저장">
+       <b><%= slot.start %> – <%= slot.end %></b><span><%= slot.length %>분 <span aria-hidden="true">↓</span></span>
+     </a>
+    <% } %>
+   </div>
+  </article>
+ <% } %>
+</section>

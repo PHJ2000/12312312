@@ -19,6 +19,12 @@ Under 학기와 계정, choose your timezone and create a term or keep the initi
 
 Download an ICS file for term meetings and dated pending assignments. The initial term includes 16 weeks of meetings starting today. Calendar exports are snapshots. Use 다른 학기 자료 to download another term without switching. Each download link keeps the term shown on that page. A JSON download contains one term, notes and trash. Load it into a new term with a different name using the same account timezone. Imports support up to 4 MB, 100 courses and 2,000 tasks.
 
+## Find a study period
+
+Use **공강 찾기** on the dashboard. Pick a week, a same-day time range and a minimum duration of 5–720 minutes. Optionally limit results to class days. The search includes time before the first and after the last class in the term, and reflects cancellations and make-up classes. Undated class times, commutes, deadlines and personal events do not block time. A clock change that makes class times invalid or overlaps the search interval can exclude that day.
+
+Choose a free interval to download one private study event as an ICS file. The server checks the active term, time zone and interval again. Imported events do not synchronize with later changes.
+
 ## Assignments by class day
 
 Open 과제 → 수업일별 추가. Choose a course and up to 112 days in the term. Each actual class day, including a make-up day, can create one assignment. Set the deadline 0–7 days before class. Leave the time blank to use the first class time. Review the dates and uncheck any you want to skip. An existing title on the same course and due date prevents duplicates, including completed and discarded tasks. Revisit the preview if the schedule or timezone changes before saving. The batch is rolled back if it exceeds the term import limits. Later timetable edits leave saved deadlines in place.
