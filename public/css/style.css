@@ -438,6 +438,9 @@ h2 + .muted {
 .day[aria-current="date"] .lesson-dot {
   background: #a9efd5;
 }
+.day[aria-current="date"] .change-dot {
+  background: #f9e2ff;
+}
 .day[aria-current="date"] .task-dot {
   background: #ffc98d;
 }
@@ -447,12 +450,17 @@ h2 + .muted {
   gap: 4px;
 }
 .lesson-dot,
+.change-dot,
 .task-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
   background: #098772;
   border-radius: 50%;
+}
+.change-dot {
+  background: #713ebe;
+  border-radius: 1px;
 }
 .task-dot {
   background: #e47b3e;
@@ -1046,6 +1054,7 @@ progress::-moz-progress-bar {
     gap: 5px;
   }
   .lesson-dot,
+  .change-dot,
   .task-dot {
     width: 6px;
     height: 6px;
@@ -1326,3 +1335,29 @@ progress::-moz-progress-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.lesson-tip {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: .88rem;
+}
+.adjustment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  background: #fff6e6;
+  color: #74410e;
+  border: 1px solid #eee2ca;
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+.adjustments .adjustment { margin-top: 10px; }
+.adjustment small {
+  display: block;
+  color: #6b4c2a;
+  margin-top: 3px;
+}
+.adjustment .more { flex-shrink: 0; }
+.adjustment:hover { border-color: currentColor; }

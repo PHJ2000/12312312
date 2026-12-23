@@ -1,5 +1,6 @@
 const { minuteOf, localDate, available, groupTasks } = require("./plan");
 const { DateTime } = require("luxon");
+const { occurrences, wallTimes } = require("./occurrences");
 function slots(courses) {
   return courses
     .flatMap((c) =>
@@ -12,7 +13,7 @@ function dashboard(now, requested, term, courses, tasks) {
     ? DateTime.fromISO(localDate(requested, true), { zone: now.zoneName, locale: "ko-KR" })
     : now;
   const first = selected.startOf("week");
-  const periods = slots(courses);
+  const periods = occurrences(courses);
   const { pending, done, overdue, week } = groupTasks(tasks, now);
   const byDate = new Map();
   for (const task of pending) {
@@ -27,7 +28,11 @@ function dashboard(now, requested, term, courses, tasks) {
       date,
       day: d.day,
       weekday: d.weekday % 7,
-      classes: available(term, date) ? periods.filter((p) => p.day_of_week === d.weekday % 7) : [],
+      classes: available(term, date)
+        ? periods.on(date, d.weekday % 7).filter((slot) => wallTimes(date, slot, now.zoneName))
+        : [],
+      changes: periods.notices.get(date) || [],
+      adjusted: periods.notices.has(date) || periods.additions.has(date),
       tasks: byDate.get(date) || [],
     };
   });

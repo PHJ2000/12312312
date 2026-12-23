@@ -1,0 +1,6 @@
+<a class="adjustment" href="/courses/<%= item.id %>/change?original_date=<%= item.original_date %>&amp;original_start=<%= item.original_start.slice(0,5) %>">
+ <span><b><%= item.new_date ? '일정 변경' : '휴강' %> · <%= item.name %></b>
+  <small><%= item.original_date %> (<%= plan.dayName(item.original_date) %>) <%= item.original_start.slice(0,5) %>
+  <% if(item.new_date){ %> → <%= item.new_date %> (<%= plan.dayName(item.new_date) %>) <%= item.start_time.slice(0,5) %>–<%= item.end_time.slice(0,5) %> <%= item.room %><% } %></small>
+ </span><span class="more">확인 ›</span>
+</a>

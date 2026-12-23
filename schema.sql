@@ -46,6 +46,18 @@ CREATE TABLE IF NOT EXISTS meetings (
   FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS meeting_changes (
+  course_id INT NOT NULL,
+  original_date DATE NOT NULL,
+  original_start TIME NOT NULL,
+  new_date DATE,
+  start_time TIME,
+  end_time TIME,
+  room VARCHAR(100) NOT NULL DEFAULT '',
+  PRIMARY KEY(course_id,original_date,original_start),
+  FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS tasks (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,

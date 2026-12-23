@@ -16,7 +16,11 @@ async function migrate() {
     const script = readFileSync(require.resolve("../schema.sql"), "utf8");
     for (const sql of script.split(";").filter((x) => x.trim())) await connection.query(sql);
     const [complete] = await connection.query("SELECT version FROM planner_migrations WHERE version=2");
-    if (complete.length) return;
+    // meeting_changes is additive. A v2 database already has valid term links.
+    if (complete.length) {
+      await connection.query("INSERT IGNORE INTO planner_migrations(version) VALUES(3)");
+      return;
+    }
     const updates = {
       users: {
         timezone: "VARCHAR(64) NOT NULL DEFAULT 'Asia/Seoul'",
@@ -61,7 +65,7 @@ async function migrate() {
     await connection.query(
       "INSERT INTO meetings(course_id,day_of_week,start_time,end_time) SELECT c.id,c.day_of_week,c.start_time,c.end_time FROM courses c WHERE c.day_of_week BETWEEN 0 AND 6 AND c.start_time>= '00:00' AND c.end_time<='23:59:59' AND c.start_time<c.end_time AND NOT EXISTS(SELECT 1 FROM meetings m WHERE m.course_id=c.id)",
     );
-    await connection.query("INSERT INTO planner_migrations(version) VALUES(2)");
+    await connection.query("INSERT INTO planner_migrations(version) VALUES(2),(3)");
     await connection.commit();
   } catch (error) {
     await connection.rollback();
@@ -74,7 +78,7 @@ async function migrate() {
 module.exports = migrate;
 if (require.main === module)
   migrate()
-    .then(() => console.log("스키마 v2 확인 완료"))
+    .then(() => console.log("스키마 v3 확인 완료"))
     .catch((e) => {
       console.error("이전 실패", e.code || e.message);
       process.exitCode = 1;

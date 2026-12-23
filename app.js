@@ -75,7 +75,7 @@ function createApp() {
   });
   app.use(express.static(path.join(__dirname, "public"), { index: false }));
   app.get("/health", async (req, res) => {
-    const [[current]] = await db.execute("SELECT version FROM planner_migrations WHERE version=2");
+    const [[current]] = await db.execute("SELECT version FROM planner_migrations WHERE version=3");
     res.status(current ? 200 : 503).json({ ready: Boolean(current) });
   });
   app.use("/api/terms/import", express.json({ limit: "5mb" }));

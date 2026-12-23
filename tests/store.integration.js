@@ -101,3 +101,83 @@ test("학기 파일은 새 번호를 할당하며 원본과 휴지통을 유지�
   await assert.rejects(() => restore(fresh, { ...payload, term_id: fresh.active_term_id }), { status: 409 });
   assert.equal((await User.listTerms(user)).length, 2);
 });
+
+test("휴강 자리의 보강과 복원 충돌, 두 탭 경합, 다른 학생의 변경을 구분한다", async () => {
+  const user = await student(),
+    other = await student();
+  const term_id = user.active_term_id;
+  const a = await Course.save(user, bio);
+  const b = await Course.save(user, { name: "화학", ...morning, day_of_week: 2 });
+  const original = { term_id, version: 1, original_date: "2026-03-02", original_start: "10:00" };
+  const skip = { ...original, action: "skip" };
+  const move = {
+    ...original,
+    original_date: "2026-03-03",
+    new_date: "2026-03-02",
+    action: "move",
+    start_time: "10:00",
+    end_time: "11:00",
+    room: "실험관 'A'",
+  };
+  await assert.rejects(() => Course.change(other, a, { ...skip, term_id: other.active_term_id }), {
+    status: 404,
+  });
+  await assert.rejects(() => Course.change(user, b, move), { status: 409 });
+  const results = await Promise.allSettled([Course.change(user, a, skip), Course.change(user, a, skip)]);
+  assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
+  assert.equal(results.find((x) => x.status === "rejected").reason.status, 409);
+  assert.equal(await Course.change(user, b, move), "2026-03-02");
+  const reset = { ...original, action: "reset", version: 2 };
+  await assert.rejects(() => Course.change(user, a, reset), { status: 409 });
+  await assert.rejects(() => Course.save(user, { name: "옛 강의", version: 2 }, a), { status: 409 });
+  await Course.change(user, b, { ...reset, original_date: "2026-03-03" });
+  await Course.change(user, a, reset);
+  assert.ok((await Course.list(user)).every((c) => !c.changes));
+});
+
+test("보강일과 연결된 강의를 한 번에 복원하고 잘못된 이전 형식·중복 회차는 거부한다", async () => {
+  const { snapshot, restore } = require("../services/transfer");
+  const user = await student(),
+    id = await Course.save(user, bio);
+  const term_id = user.active_term_id;
+  const original = await snapshot(user, { id: term_id });
+  assert.equal(original.format, 1);
+  await Course.change(user, id, {
+    term_id,
+    version: 1,
+    original_date: "2026-03-02",
+    original_start: "10:00",
+    action: "move",
+    new_date: "2026-03-07",
+    start_time: "09:00",
+    end_time: "10:00",
+    room: "교육관 '2'층",
+  });
+  await Course.change(user, id, {
+    term_id,
+    version: 2,
+    original_date: "2026-03-04",
+    original_start: "10:00",
+    action: "skip",
+  });
+  const data = await snapshot(user, { id: term_id });
+  assert.equal(data.format, 2);
+  const payload = { name: "새 학기", term_id, data };
+  await assert.rejects(() => restore(user, { ...payload, data: { ...data, format: 1 } }), { status: 400 });
+  const duplicate = structuredClone(payload);
+  duplicate.data.courses[0].changes.push(data.courses[0].changes[0]);
+  await assert.rejects(() => restore(user, duplicate), { status: 400 });
+  assert.equal((await User.listTerms(user)).length, 1);
+  await restore(user, payload);
+  const active = await User.findById(user.id);
+  const [copy] = await Course.list(active);
+  assert.notEqual(copy.id, id);
+  assert.deepEqual(copy.changes, data.courses[0].changes);
+  await assert.rejects(() => Course.change(active, copy.id, { term_id, version: 1, action: "reset" }), {
+    status: 409,
+  });
+  await Course.remove(active, copy.id, { version: 1 });
+  const [rows] = await db.execute("SELECT * FROM meeting_changes WHERE course_id=?", [copy.id]);
+  assert.equal(rows.length, 0);
+  assert.deepEqual(await snapshot(active, { id: term_id }), data);
+});

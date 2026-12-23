@@ -1,0 +1,42 @@
+<div class="form-wrap">
+ <div class="page-title split">
+  <div><p class="eyebrow"><%= term.name %> · <%= user.timezone %></p><h1>하루만 변경</h1></div>
+  <a href="/dashboard?date=<%= date %>" class="more">원래 날짜로 돌아가기</a>
+ </div>
+ <section class="panel stack">
+  <div class="split"><h2><%= course.name %></h2><a href="/courses/<%= course.id %>/edit" class="more">매주 수업 수정 ›</a></div>
+  <div>
+   <p><strong>정규 수업</strong> · <%= date %> (<%= plan.dayName(date) %>) <%= start %>–<%= meeting.end_time.slice(0,5) %> <%= meeting.room %></p>
+   <% if(change?.new_date){ %>
+   <p><strong>보강</strong> · <%= change.new_date %> (<%= plan.dayName(change.new_date) %>) <%= change.start_time.slice(0,5) %>–<%= change.end_time.slice(0,5) %> <%= change.room %></p>
+   <% }else if(change){ %><p><strong>휴강</strong> · 이날 수업은 열리지 않습니다.</p><% } %>
+  </div>
+  <% if(!readOnly){ %>
+   <div class="actions">
+    <% if(!change || change.new_date){ %>
+    <form action="/courses/<%= course.id %>/change" method="post">
+     <%- include('partials/occurrence') %>
+     <button name="action" value="skip">이날만 휴강</button>
+    </form>
+    <% } if(change){ %>
+    <form action="/courses/<%= course.id %>/change" method="post">
+     <%- include('partials/occurrence') %>
+     <button name="action" value="reset">정규 수업으로 복원</button>
+    </form>
+    <% } %>
+   </div>
+  <% }else{ %><a class="button primary" href="/dashboard?date=<%= date %>">최신 시간표 확인</a><% } %>
+ </section>
+ <form class="panel stack" action="/courses/<%= course.id %>/change" method="post">
+  <%- include('partials/occurrence') %>
+  <h2><%= change?.new_date ? "보강 수정" : "보강 잡기" %></h2>
+  <p class="muted">이 회차만 다른 날짜나 강의실로 옮깁니다. 과제 마감은 그대로입니다.</p>
+  <div class="fields">
+   <label>보강일<input name="new_date" type="date" required min="<%= term.starts_on || '2000-01-01' %>" max="<%= term.ends_on || '2099-12-31' %>" value="<%= values.new_date || '' %>"></label>
+   <label>강의실<input name="room" maxlength="100" value="<%= values.room || '' %>" placeholder="미정이면 비워 두세요"></label>
+   <label>시작<input name="start_time" type="time" required value="<%= String(values.start_time || '').slice(0,5) %>"></label>
+   <label>종료<input name="end_time" type="time" required value="<%= String(values.end_time || '').slice(0,5) %>"></label>
+  </div>
+  <% if(!readOnly){ %><div class="actions right"><button name="action" value="move" class="primary">보강 저장</button></div><% } %>
+ </form>
+</div>

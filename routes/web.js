@@ -8,6 +8,7 @@ const { taskList } = require("../services/taskList");
 const { dashboard, timetable } = require("../services/schedule");
 const Term = require("../models/Term");
 const { calendar } = require("../services/calendar");
+const { original, originalKey } = require("../services/occurrences");
 const router = express.Router();
 
 router.get("/", (req, res) => res.redirect(req.isAuthenticated() ? "/dashboard" : "/auth/login"));
@@ -48,8 +49,40 @@ router.get("/dashboard", async (req, res) => {
 });
 router.get("/courses", async (req, res) => {
   const courses = await Course.list(req.user);
-  res.render("courses", { title: "시간표", courses, table: timetable(courses) });
+  const changes = courses.flatMap((c) => (c.changes || []).map((item) => ({
+    ...item, id: c.id, name: c.name,
+  }))).sort((a,b) => originalKey(a).localeCompare(originalKey(b)));
+  res.render("courses", { title: "시간표", courses, table: timetable(courses), changes });
 });
+async function changeForm(req, res, submitted, error) {
+  const id = number(req.params.id, "강의");
+  const course = (await Course.list(req.user)).find((c) => c.id === id);
+  if (!course) throw new InputError("강의를 찾지 못했습니다.", 404);
+  const { date, start, meeting } = original(course, res.locals.term, submitted || req.query);
+  const current = course.changes?.find((item) =>
+    item.original_date === date && item.original_start.slice(0, 5) === start);
+  if (error) res.locals.messages.error = [error.message];
+  const values = submitted?.action === "move" ? submitted :
+    current?.new_date ? current : { ...meeting, new_date: date };
+  res.status(error?.status || 200).render("change", {
+    title: "하루만 변경", course, date, start, meeting, change: current, values,
+    readOnly: error instanceof StaleEdit,
+  });
+}
+router.get("/courses/:id/change", (req, res) => changeForm(req,res));
+router.post("/courses/:id/change", async (req, res) => {
+  try {
+    const date = await Course.change(req.user, req.params.id, req.body);
+    const messages = {
+      move: "보강 일정을 저장했습니다.", skip: "하루 휴강으로 표시했습니다.", reset: "정규 수업으로 복원했습니다.",
+    };
+    req.flash("success", messages[req.body.action]);
+    res.redirect(303, "/dashboard?date=" + date);
+  } catch (err) {
+    return changeForm(req, res, req.body, handled(err));
+  }
+});
+
 async function courseForm(req, res, submitted, error) {
   const courses = await Course.list(req.user);
   const course = req.params.id ? courses.find((c) => c.id === number(req.params.id, "강의")) : null;

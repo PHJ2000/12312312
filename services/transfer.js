@@ -4,18 +4,21 @@ const User = require("../models/User"),
   Term = require("../models/Term");
 const { number, text, getTerm, getTask, getCourse, InputError, overlaps } = require("./plan");
 
+const { parseChange, checkChanges } = require("./occurrences");
+
 async function snapshot(user, selection) {
   const { term, courses, tasks, timezone } = await Term.contents(user, selection.id);
   return {
-    format: 1,
+    format: courses.some((c) => c.changes?.length) ? 2 : 1,
     timezone,
     term: { name: term.name, starts_on: term.starts_on, ends_on: term.ends_on },
-    courses: courses.map(({ id, name, professor, color, meetings }) => ({
+    courses: courses.map(({ id, name, professor, color, meetings, changes }) => ({
       id,
       name,
       professor,
       color,
       meetings,
+      ...(changes?.length ? { changes } : {}),
     })),
     tasks: tasks.map(
       ({ id, title, course_id, description, due_date, due_time, status, priority, removed_at }) => ({
@@ -36,7 +39,7 @@ function validate(payload, zone) {
   const { data } = payload;
   if (
     !data ||
-    data.format !== 1 ||
+    ![1,2].includes(data.format) ||
     !data.term ||
     !Array.isArray(data.courses) ||
     !Array.isArray(data.tasks) ||
@@ -61,8 +64,13 @@ function validate(payload, zone) {
     if (course.meetings.some((m) => slots.some((s) => overlaps(m, s))))
       throw new InputError("강의 시간이 겹칩니다.");
     slots.push(...course.meetings);
+    if (row.changes !== undefined) {
+      if (data.format !== 2 || !Array.isArray(row.changes)) throw new InputError("휴강·보강 파일 형식을 확인하세요.");
+      course.changes = row.changes.map((change) => parseChange(course,term,change,zone));
+    }
     return { id, ...course };
   });
+  checkChanges(courses);
   const taskIds = new Set();
   const tasks = data.tasks.map((row) => {
     if (!row || !["pending", "done"].includes(row.status) || typeof row.in_trash !== "boolean")

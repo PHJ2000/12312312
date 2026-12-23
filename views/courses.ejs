@@ -2,6 +2,12 @@
  <div><p class="eyebrow"><%= term.name %></p><h1>주간 시간표</h1></div>
  <div class="actions"><a class="button" href="/calendar.ics?term_id=<%= term.id %>" download>캘린더 저장</a><a href="/courses/new" class="button primary">＋ 강의 추가</a></div>
 </div>
+<% if(changes.length){ %>
+<section class="panel adjustments">
+ <div class="split"><h2>휴강·보강 <span class="total"><%= changes.length %></span></h2><small>아래 정규 시간표에서 하루만 달라지는 수업입니다.</small></div>
+ <% for (const item of changes){ %><%- include('partials/change',{item}) %><% } %>
+</section>
+<% } %>
 <section class="panel timetable">
  <div class="split">
   <h2>매주 반복 수업</h2><small>주 <%= table.periods.length %>회 · <%= user.timezone %></small>

@@ -1,3 +1,4 @@
+const { occurrences, wallTimes } = require("./occurrences");
 const { DateTime } = require("luxon");
 const escapeText = (value) =>
   String(value || "")
@@ -47,30 +48,23 @@ function calendar(term, courses, tasks, now) {
   };
   const start = term.starts_on ? DateTime.fromISO(term.starts_on, { zone }) : now.startOf("day");
   const last = term.ends_on ? DateTime.fromISO(term.ends_on, { zone }) : start.plus({ days: 111 });
-  for (const course of courses)
-    for (const [idx, m] of course.meetings.entries()) {
-      let d = start.plus({ days: (m.day_of_week + 7 - (start.weekday % 7)) % 7 });
-      for (; d <= last; d = d.plus({ weeks: 1 })) {
-        const first = DateTime.fromISO(d.toISODate() + "T" + m.start_time, { zone });
-        const end = DateTime.fromISO(d.toISODate() + "T" + m.end_time, { zone });
-        if (
-          !first.isValid ||
-          !end.isValid ||
-          end <= first ||
-          first.toFormat("HH:mm") !== m.start_time.slice(0, 5) ||
-          end.toFormat("HH:mm") !== m.end_time.slice(0, 5)
-        )
-          continue;
-        add(
-          "course-" + course.id + "-" + idx + "-" + local(d),
-          course.name,
-          course.version,
-          first,
-          end,
-          m.room ? ["LOCATION:" + escapeText(m.room)] : [],
-        );
-      }
+  const periods = occurrences(courses);
+  for (let d = start; d <= last; d = d.plus({ days: 1 })) {
+    const date = d.toISODate();
+    for (const row of periods.on(date, d.weekday % 7)) {
+      const times = wallTimes(date, row, zone);
+      if (!times) continue;
+      const source = (row.original_date || date).replaceAll("-", "");
+      add(
+        "course-" + row.id + "-" + row.index + "-" + source,
+        (row.new_date ? "보강 · " : "") + row.name,
+        row.version,
+        times.from,
+        times.to,
+        row.room ? ["LOCATION:" + escapeText(row.room)] : [],
+      );
     }
+  }
   for (const task of tasks) {
     if (!task.due_date || task.removed_at || task.status !== "pending") continue;
     const start = DateTime.fromISO(task.due_date + (task.due_time ? "T" + task.due_time : ""), { zone });

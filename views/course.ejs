@@ -3,6 +3,9 @@
   <div><p class="eyebrow"><%= term.name %></p><h1><%= title %></h1></div>
   <a href="/courses" class="more">시간표로 돌아가기</a>
  </div>
+ <% if(course?.changes?.length){ %>
+ <p class="notice">이 강의에 휴강·보강 <%= course.changes.length %>건이 있습니다. 연결된 요일이나 시작 시각을 바꾸려면 <a href="/courses">시간표</a>에서 먼저 해당 회차를 복원하세요.</p>
+ <% } %>
  <form action="<%= course?'/courses/'+course.id+'/edit':'/courses' %>" method="post" class="panel stack">
   <%- include('partials/token') %>
   <% if(course){ %><input type="hidden" name="version" value="<%= course.version %>"><% } %>
@@ -28,7 +31,7 @@
   </div>
  </form>
  <% if(course&&!readOnly){ %>
- <form class="split panel" action="/courses/<%= course.id %>/delete" method="post" data-confirm="강의를 삭제할까요? 연결된 과제는 미분류로 남습니다.">
+ <form class="split panel" action="/courses/<%= course.id %>/delete" method="post" data-confirm="강의와 휴강·보강 기록을 삭제할까요? 연결된 과제는 미분류로 남습니다.">
    <%- include('partials/token') %><input type="hidden" name="version" value="<%= course.version %>">
    <small>강의를 삭제해도 연결된 과제는 남습니다.</small><button class="danger">강의 삭제</button>
  </form>

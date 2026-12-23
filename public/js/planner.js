@@ -92,7 +92,7 @@ if (restore) {
       const obj = JSON.parse(await file.text());
       if (file !== pick.files[0]) return;
       if (
-        obj?.format !== 1 ||
+        ![1, 2].includes(obj?.format) ||
         typeof obj.term?.name !== "string" ||
         !Array.isArray(obj.tasks) ||
         !Array.isArray(obj.courses)
@@ -106,7 +106,8 @@ if (restore) {
         obj.courses.length +
         "개 · 과제 " +
         obj.tasks.length +
-        "개";
+        "개" + (obj.format === 2 ? " · 휴강·보강 " +
+          obj.courses.reduce((total, c) => total + (c.changes?.length || 0), 0) + "건" : "");
       snapshot = obj;
     } catch {
       info.textContent = "올바른 학기 JSON 파일을 선택하세요.";

@@ -14,20 +14,24 @@
  </div>
  <div class="week">
  <% for(const d of days){ %>
-  <a href="/dashboard?date=<%= d.date %>" class="day <%= d.date===today?'today':'' %>" <%- d.date===date?'aria-current="date"':'' %> aria-label="<%= d.date %> 수업 <%= d.classes.length %>개 과제 <%= d.tasks.length %>개">
+  <a href="/dashboard?date=<%= d.date %>" class="day <%= d.date===today?'today':'' %>" <%- d.date===date?'aria-current="date"':'' %> aria-label="<%= d.date %> 수업 <%= d.classes.length %>개 과제 <%= d.tasks.length %>개<%= d.adjusted ? ' 수업 변경 있음' : '' %>">
    <span><%= plan.weekdays[d.weekday] %></span><strong><%= d.day %></strong>
-   <span class="dots"><% if(d.classes.length){ %><i class="lesson-dot"></i><% } if(d.tasks.length){ %><i class="task-dot"></i><% } %></span>
+   <span class="dots"><% if(d.classes.length){ %><i class="lesson-dot"></i><% } if(d.tasks.length){ %><i class="task-dot"></i><% } if(d.adjusted){ %><i class="change-dot"></i><% } %></span>
   </a>
  <% } %>
  </div>
- <div class="legend"><span><i class="lesson-dot"></i>수업</span><span><i class="task-dot"></i>미완료 과제</span></div>
+ <div class="legend"><span><i class="lesson-dot"></i>수업</span><span><i class="task-dot"></i>미완료 과제</span><% if(days.some(d=>d.adjusted)){ %><span><i class="change-dot"></i>수업 변경</span><% } %></div>
 </section>
 <div class="columns">
  <section class="panel">
   <div class="split"><h2><%= date===today?'오늘':selected.toFormat('M월 d일') %> 수업 <span class="total"><%= focus.classes.length %></span></h2><a class="more" href="/courses">시간표 보기 ›</a></div>
+  <% if(focus.classes.length){ %><p class="lesson-tip">수업을 눌러 이날만 휴강하거나 다른 시간으로 옮길 수 있어요.</p><% } %>
   <div class="lessons">
-   <% for(const slot of focus.classes){ %><%- include('partials/class',{slot}) %><% } %>
-   <% if(!focus.classes.length){ %><div class="empty"><p><%= plan.available(term,date)?'이날은 등록된 수업이 없습니다.':'학기 기간 밖의 날짜입니다.' %></p><a href="/courses" class="more">이번 학기 시간표 확인</a></div><% } %>
+   <% for(const slot of focus.classes){ %><%- include('partials/class',{slot,lessonDate:date}) %><% } %>
+   <% for(const change of focus.changes){ %>
+    <%- include('partials/change',{item:change}) %>
+   <% } %>
+   <% if(!focus.classes.length && !focus.changes.length){ %><div class="empty"><p><%= plan.available(term,date)?'이날은 등록된 수업이 없습니다.':'학기 기간 밖의 날짜입니다.' %></p><a href="/courses" class="more">이번 학기 시간표 확인</a></div><% } %>
   </div>
   <div class="divider split"><h2>이날 마감 <span class="total"><%= focus.tasks.length %></span></h2><a class="more" href="/tasks/new?date=<%= date %>">추가 ＋</a></div>
   <% for(const item of focus.tasks){ %><%- include('partials/task',{item,compact:true,backPath}) %><% } %>
